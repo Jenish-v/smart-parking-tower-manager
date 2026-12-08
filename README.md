@@ -38,7 +38,7 @@ the public API through a typed transport boundary.
 
 | Area | Current implementation |
 | --- | --- |
-| Backend | Java 21, Spring Boot 4.1 |
+| Backend | Java 21, Spring Boot 4.2 |
 | Frontend | React 19, TypeScript, Vite, responsive operator layout and routing |
 | Facility domain | Facilities, floors, zones, spaces, compatibility, operational state |
 | Allocation | Deterministic selection, persisted assignments, occupancy snapshots, row locking, bounded retries |
