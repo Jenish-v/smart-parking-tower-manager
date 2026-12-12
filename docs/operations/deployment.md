@@ -3,6 +3,8 @@
 This runbook defines the application-level deployment contract. The repository does not prescribe a cloud provider or
 orchestrator. A target platform must satisfy these controls before it is approved for internet-facing traffic.
 
+For a synthetic, loopback-only rehearsal, see [private staging](private-staging.md).
+
 ## Release artifact
 
 Build backend and frontend images once in continuous integration. Identify each immutable image by digest and promote
