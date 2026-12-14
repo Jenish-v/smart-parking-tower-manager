@@ -68,3 +68,20 @@ restarts the backend and verifies readiness. Runtime CI runs the drill against d
 The test establishes the application shutdown contract. Platform-specific routing removal, surge capacity, pod or task
 budgets, secret rotation, image signing, and network policies require separate verification in the selected deployment
 environment.
+
+## V1 release gate
+
+The first production release is not approved. Jenish owns the hosting, intended audience and spend decision; the
+release operator records the revision, image digests and results before requesting go/no-go. Require hosted
+acceptance and recovery evidence from [private staging](private-staging.md), plus a production-profile rehearsal
+without synthetic fixtures. Configure `OIDC_ISSUER_URI` and `OIDC_API_AUDIENCE` for the secured backend.
+
+The dashboard currently embeds `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID` at build time. For V1, use a
+separate immutable production dashboard image if those settings differ from staging. Build both from the same source
+revision, record both digests and verify login and operator workflows against the actual production digest in an
+access-controlled rehearsal before launch. Do not substitute staging dashboard evidence for that check. Backend image
+promotion remains same-digest.
+
+Evidence so far: PR #114 passed staging Compose configuration and local runtime CI. No hosted smoke, restore or
+rollback has run. Production dashboard and backend image digests are not recorded yet. Record the accepted and
+wrong-audience token results for the release backend before go/no-go; never record bearer token values.

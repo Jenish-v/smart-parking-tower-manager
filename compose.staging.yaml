@@ -21,6 +21,7 @@ services:
       SPRING_PROFILES_ACTIVE: staging
       SECURITY_ENABLED: "true"
       OIDC_ISSUER_URI: "${STAGING_OIDC_ISSUER:?Set the staging OIDC issuer}"
+      OIDC_API_AUDIENCE: "${STAGING_OIDC_API_AUDIENCE:?Set the API token audience}"
       DB_URL: jdbc:postgresql://postgres:5432/smart_parking_staging
       DB_USERNAME: smart_parking_staging
       DB_PASSWORD: "${STAGING_DB_PASSWORD:?Load the staging password from the secret store}"

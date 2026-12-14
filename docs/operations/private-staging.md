@@ -10,8 +10,8 @@ ingress or open firewall ports. The login page itself can be reached through the
 - Register a dedicated OIDC public SPA client using authorization code with PKCE. Use a staging-only issuer and
   users; grant one user `OPERATOR`, one `ADMIN`, and one neither role. Configure the access token's `roles` claim.
   Register `http://localhost:15173/auth/callback` and `http://localhost:15173` for sign-in and logout.
-  The backend validates the issuer but does not yet enforce an API-specific audience. Do not share this issuer with
-  unrelated applications or promote it to production without a separate audience control.
+  Configure a dedicated API audience in the access token and supply `STAGING_OIDC_API_AUDIENCE`.
+  The API requires both issuer and audience when security is enabled.
 - Build the dashboard with `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID` for that registration and leave
   `VITE_API_BASE_URL` unset so requests go through the same-origin proxy. Do not embed a client secret. Build the backend from the same reviewed revision.
 - Supply `STAGING_FRONTEND_IMAGE`, `STAGING_BACKEND_IMAGE`, and `STAGING_POSTGRES_IMAGE` as
@@ -26,7 +26,8 @@ ingress or open firewall ports. The login page itself can be reached through the
 
 ## Acceptance and rollback
 
-1. Confirm unsigned API requests return 401. Confirm the no-role user cannot access the occupancy API, operators
+1. Confirm unsigned and wrong-audience API requests return 401. Confirm the no-role user cannot
+   access the occupancy API, operators
    can use parking workflows but receive 403 for admin audit and adjustments, and an admin can view audit history.
 2. In the dashboard, check in a synthetic vehicle, verify occupancy changes, check it out, and confirm its
    receipt in vehicle history. Verify database migration history and the 7,200-space fixture.
