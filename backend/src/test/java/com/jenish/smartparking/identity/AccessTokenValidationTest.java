@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 class AccessTokenValidationTest {
 
     private static final String ISSUER = "https://identity.example.test";
+
     private static final String AUDIENCE = "parking-api";
 
     @Test
