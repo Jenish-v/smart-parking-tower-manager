@@ -7,6 +7,7 @@ on:
       - "frontend/**"
       - "scripts/**"
       - "compose.yaml"
+      - "compose.staging.yaml"
       - ".github/workflows/runtime-ci.yml"
   push:
     branches:
@@ -16,6 +17,7 @@ on:
       - "frontend/**"
       - "scripts/**"
       - "compose.yaml"
+      - "compose.staging.yaml"
       - ".github/workflows/runtime-ci.yml"
 
 permissions:
@@ -37,6 +39,30 @@ jobs:
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
+
+      - name: Verify private staging configuration
+        env:
+          STAGING_POSTGRES_IMAGE: postgres:17-alpine
+          STAGING_BACKEND_IMAGE: validation/backend:ci
+          STAGING_FRONTEND_IMAGE: validation/frontend:ci
+          STAGING_OIDC_ISSUER: https://issuer.example.invalid
+          STAGING_DB_PASSWORD: config-validation-only
+        run: |
+          docker compose -f compose.staging.yaml config --format json |
+            jq -e '
+              .name == "smart-parking-staging" and
+              (.services | keys == ["backend", "frontend", "postgres"]) and
+              (.services.backend.environment |
+                .SPRING_PROFILES_ACTIVE == "staging" and .SECURITY_ENABLED == "true") and
+              (.services.backend.ports // [] | length == 0) and
+              (.services.postgres.ports // [] | length == 0) and
+              (.services.frontend.ports |
+                length == 1 and .[0].host_ip == "127.0.0.1")
+            '
+          if STAGING_OIDC_ISSUER= docker compose -f compose.staging.yaml config --quiet; then
+            echo "Staging configuration accepted an empty issuer" >&2
+            exit 1
+          fi
 
       - name: Build service images
         run: docker compose build
