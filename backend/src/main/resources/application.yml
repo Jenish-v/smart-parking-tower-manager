@@ -28,6 +28,7 @@ smart-parking:
   security:
     enabled: ${SECURITY_ENABLED:true}
     issuer-uri: ${OIDC_ISSUER_URI:}
+    audience: ${OIDC_API_AUDIENCE:}
 
 management:
   opentelemetry:

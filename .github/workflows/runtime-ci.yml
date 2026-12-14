@@ -46,6 +46,7 @@ jobs:
           STAGING_BACKEND_IMAGE: validation/backend:ci
           STAGING_FRONTEND_IMAGE: validation/frontend:ci
           STAGING_OIDC_ISSUER: https://issuer.example.invalid
+          STAGING_OIDC_API_AUDIENCE: staging-api-validation
           STAGING_DB_PASSWORD: config-validation-only
         run: |
           docker compose -f compose.staging.yaml config --format json |
@@ -53,7 +54,8 @@ jobs:
               .name == "smart-parking-staging" and
               (.services | keys == ["backend", "frontend", "postgres"]) and
               (.services.backend.environment |
-                .SPRING_PROFILES_ACTIVE == "staging" and .SECURITY_ENABLED == "true") and
+                .SPRING_PROFILES_ACTIVE == "staging" and .SECURITY_ENABLED == "true" and
+                .OIDC_API_AUDIENCE == "staging-api-validation") and
               (.services.backend.ports // [] | length == 0) and
               (.services.postgres.ports // [] | length == 0) and
               (.services.frontend.ports |

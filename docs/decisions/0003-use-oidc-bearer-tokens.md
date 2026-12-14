@@ -20,7 +20,7 @@ standard JWT validation. Browser authentication uses authorization code flow wit
 
 ## Consequences
 
-Non-local startup fails without issuer configuration. Token revocation follows issuer policy and token lifetime; the
+Secured startup fails without issuer and API audience configuration. Tokens must include the configured API audience. Token revocation follows issuer policy and token lifetime; the
 backend does not maintain login sessions. Deployments must protect issuer and audience configuration, rotate signing
 keys through provider metadata, and avoid logging tokens. Authorization tests must cover anonymous, operator, and
 administrator boundaries.

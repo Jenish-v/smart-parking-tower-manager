@@ -15,6 +15,8 @@ internet-facing deployment; see the [changelog](CHANGELOG.md),
 [release acceptance](docs/operations/release-acceptance.md), and
 [security review](docs/operations/security-review.md) for the verified scope and remaining environment decisions.
 
+For deployment prerequisites and launch gates, see the [deployment runbook](docs/operations/deployment.md).
+
 ## Reference facility
 
 The maintained fixture contains:
@@ -130,6 +132,7 @@ DB_USERNAME=smart_parking
 DB_PASSWORD=smart_parking
 SECURITY_ENABLED=true
 OIDC_ISSUER_URI=https://identity.example.com/realms/smart-parking
+OIDC_API_AUDIENCE=smart-parking-api
 ```
 
 Run the complete backend verification:

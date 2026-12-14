@@ -1,5 +1,6 @@
 package com.jenish.smartparking.identity;
 
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -8,8 +9,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -67,11 +74,26 @@ public class SecurityConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "smart-parking.security.enabled", havingValue = "true")
-    JwtDecoder jwtDecoder(@Value("${smart-parking.security.issuer-uri:}") String issuerUri) {
+    JwtDecoder jwtDecoder(
+            @Value("${smart-parking.security.issuer-uri:}") String issuerUri,
+            @Value("${smart-parking.security.audience:}") String audience) {
         if (issuerUri.isBlank()) {
             throw new IllegalStateException("OIDC issuer URI is required when security is enabled");
         }
-        return JwtDecoders.fromIssuerLocation(issuerUri);
+        OAuth2TokenValidator<Jwt> validator = accessTokenValidator(issuerUri, audience);
+        NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuerUri);
+        decoder.setJwtValidator(validator);
+        return decoder;
+    }
+
+    static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuerUri, String audience) {
+        if (audience.isBlank()) {
+            throw new IllegalStateException("OIDC API audience is required when security is enabled");
+        }
+        JwtClaimValidator<List<String>> audienceValidator =
+                new JwtClaimValidator<>("aud", audiences -> audiences != null && audiences.contains(audience));
+        return new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator);
     }
 
     static JwtAuthenticationConverter jwtAuthenticationConverter() {
