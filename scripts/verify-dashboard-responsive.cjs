@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict')
-const { chromium } = require('playwright')
+const { chromium, webkit } = require('playwright')
 
-const widths = [1440, 1024, 768, 390, 320, 1440]
-const vehicle = 'DEMO 501'
+const lanWebKit = process.argv[2] === 'lan-webkit'
+const origin = lanWebKit ? process.env.DASHBOARD_LAN_ORIGIN : 'http://localhost:5173'
+const widths = lanWebKit ? [430, 390, 375, 320, 390] : [1440, 1024, 768, 390, 320, 1440]
+const vehicle = lanWebKit ? 'DEMO 502' : 'DEMO 501'
 
 async function fits(page, width, controls) {
   const geometry = await page.evaluate((selectors) => ({
@@ -25,17 +27,20 @@ async function fits(page, width, controls) {
 async function resize(page, controls) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 })
-    await fits(page, width, ['.nav-link', ...controls])
+    await fits(page, width, ['.brand-mark', '.nav-link', ...controls])
   }
   console.log(new URL(page.url()).pathname + ' layout: ' + widths.join(' → ') + ' CSS px')
 }
 
 async function main() {
   // This script mutates only the disposable, synthetic Compose fixture.
-  const browser = await chromium.launch()
+  assert.ok(origin, 'A disposable LAN origin is required for the WebKit check')
+  const browser = await (lanWebKit ? webkit : chromium).launch()
   try {
     const page = await browser.newPage({
-      viewport: { width: 1440, height: 900 },
+      viewport: { width: lanWebKit ? 390 : 1440, height: 900 },
+      hasTouch: lanWebKit,
+      isMobile: lanWebKit,
       timezoneId: 'UTC',
       locale: 'en-CA',
     })
@@ -52,7 +57,14 @@ async function main() {
       await occupied.filter({ hasText: new RegExp('^' + value + '$') }).waitFor()
     }
 
-    await page.goto('http://localhost:5173/')
+    await page.goto(origin)
+    assert.equal(await page.evaluate(() => window.isSecureContext), !lanWebKit)
+    if (lanWebKit) assert.equal(await page.evaluate(() => typeof crypto.randomUUID), 'undefined')
+    const logo = page.locator('.topbar img.brand-mark')
+    await logo.waitFor()
+    await page.waitForFunction(() => document.querySelector('.topbar img.brand-mark')?.naturalWidth === 96)
+    const icon = await page.locator('link[rel="icon"]').getAttribute('href')
+    assert.equal(icon, '/smart-parking-logo.png')
     await page.getByRole('heading', { name: 'Occupancy by floor' }).waitFor()
     await occupied.filter({ hasText: /^0$/ }).waitFor()
     await resize(page, ['.refresh-button', '.occupancy-content'])
@@ -88,10 +100,21 @@ async function main() {
     const receipt = page.locator('.receipt-summary')
     await receipt.getByText(/^Total .+ CAD$/).waitFor()
     await receipt.getByText(/^Receipt [0-9a-f-]+ · \d+ billing increments$/i).waitFor()
-    await resize(page, ['#entry-vehicle', '#exit-vehicle', '.workflow-card button', '.receipt-summary'])
+    const operationControls = ['#entry-vehicle', '#exit-vehicle', '.workflow-card button', '.receipt-summary']
+    await resize(page, operationControls)
+    if (lanWebKit) {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await fits(page, 844, ['.brand-mark', '.nav-link', ...operationControls])
+      await receipt.scrollIntoViewIfNeeded()
+      assert.ok(await receipt.isVisible())
+      await page.setViewportSize({ width: 390, height: 844 })
+      await receipt.scrollIntoViewIfNeeded()
+      await fits(page, 390, ['.brand-mark', '.nav-link', ...operationControls])
+      console.log('WebKit: checked landscape, scroll to receipt, and return to portrait.')
+    }
     await open('Overview', 'Reference tower')
     await expectOccupied('0')
-    console.log('Reservation create/search/cancel and DEMO 501 entry, occupancy, exit, and receipt verified.')
+    console.log('Reservation create/search/cancel and ' + vehicle + ' entry, occupancy, exit, and receipt verified.')
   } finally {
     await browser.close()
   }

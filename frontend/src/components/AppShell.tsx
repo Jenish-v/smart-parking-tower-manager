@@ -16,7 +16,7 @@ export function AppShell() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
-        <div className="brand-mark" aria-hidden="true">SP</div>
+        <img className="brand-mark" src="/smart-parking-logo.png" width={40} height={40} alt="" />
         <div>
           <p className="eyebrow">Smart Parking</p>
           <p className="product-name">Tower Operations</p>
