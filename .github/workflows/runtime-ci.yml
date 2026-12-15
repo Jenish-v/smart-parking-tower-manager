@@ -132,6 +132,12 @@ jobs:
               'fromjson? | select(.ecs.version == "8.11" and .request.id == "runtime-ci-readiness")' \
             > /dev/null
 
+      - name: Verify responsive dashboard workflows
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dashboard-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/dashboard-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/dashboard-browser/node_modules" node scripts/verify-dashboard-responsive.cjs
+
       - name: Verify integrated product workflow
         run: scripts/verify-release-acceptance.sh
 
