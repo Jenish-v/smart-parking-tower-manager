@@ -114,3 +114,9 @@ future work is limited to verified defects, dependency and security maintenance,
 - Publish the deployment and operator runbooks. Implemented for application deployment, rollback, recovery, and normal
   parking operations; target-platform incident procedures remain environment-specific.
 - Publish the first versioned release and changelog. Implemented as `v0.1.0-rc.1` with guarded release automation.
+
+## First production release
+
+- Verify an authorized C$0 host, identity configuration, and exact release image digests.
+- Run the hosted acceptance, recovery, and rollback drills before the production decision.
+- See the [deployment runbook](operations/deployment.md#v1-release-gate) for requirements and ownership.
