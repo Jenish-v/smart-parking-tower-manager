@@ -1,0 +1,41 @@
+name: V1 Image Rehearsal
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "scripts/build-v1-images.sh"
+      - ".github/workflows/v1-image-rehearsal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v1-image-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure a local OCI builder
+        run: docker buildx create --name v1-rehearsal --driver docker-container --use
+      - name: Check that missing identity configuration is rejected
+        run: |
+          bash -n scripts/build-v1-images.sh
+          if bash scripts/build-v1-images.sh "$RUNNER_TEMP/unconfigured"; then
+            echo "Missing identity configuration was accepted" >&2
+            exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/unconfigured"
+      - name: Build and verify rehearsal archives
+        env:
+          STAGING_OIDC_ISSUER: https://staging-issuer.example.invalid
+          STAGING_OIDC_CLIENT_ID: staging-rehearsal
+          PRODUCTION_OIDC_ISSUER: https://production-issuer.example.invalid
+          PRODUCTION_OIDC_CLIENT_ID: production-rehearsal
+        run: bash scripts/build-v1-images.sh "$RUNNER_TEMP/v1-rehearsal"
