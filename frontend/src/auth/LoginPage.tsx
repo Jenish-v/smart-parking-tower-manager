@@ -17,7 +17,7 @@ export function LoginPage() {
 
   return (
     <main className="auth-page">
-      <div className="brand-mark" aria-hidden="true">SP</div>
+      <img className="brand-mark" src="/smart-parking-logo.png" width={40} height={40} alt="" />
       <p className="eyebrow accent">Smart Parking</p>
       <h1>Operator sign-in</h1>
       <p className="page-description">

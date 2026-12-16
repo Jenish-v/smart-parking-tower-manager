@@ -1,5 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 
+import { createCommandId } from '../api/commandId'
 import { ApiError, enterVehicle, exitVehicle, type ParkingSession, type SpaceSize } from '../api/parkingSessions'
 import { PageHeader } from '../components/PageHeader'
 import { SessionResult } from '../components/SessionResult'
@@ -32,10 +33,9 @@ export function OperationsPage() {
   ) {
     setPending(operation)
     setFeedback(null)
-    const key = retryKeys.current.get(signature) ?? crypto.randomUUID()
-    retryKeys.current.set(signature, key)
-
     try {
+      const key = retryKeys.current.get(signature) ?? createCommandId()
+      retryKeys.current.set(signature, key)
       const session = await request(key)
       retryKeys.current.delete(signature)
       setFeedback({ operation, session })

@@ -1,5 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 
+import { createCommandId } from '../api/commandId'
 import { ApiError } from '../api/http'
 import {
   cancelReservation,
@@ -82,12 +83,12 @@ export function ReservationsPage() {
       endsAt: new Date(endsAt).toISOString(),
     }
     const signature = JSON.stringify(command)
-    const reservationId = replayIds.current.get(signature) ?? crypto.randomUUID()
-    replayIds.current.set(signature, reservationId)
     setCreatePending(true)
     setCreateError(null)
     setCreated(null)
     try {
+      const reservationId = replayIds.current.get(signature) ?? createCommandId()
+      replayIds.current.set(signature, reservationId)
       const reservation = await createReservation(referenceFacilityId, reservationId, command)
       replayIds.current.delete(signature)
       setCreated(reservation)
