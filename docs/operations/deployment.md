@@ -85,3 +85,17 @@ promotion remains same-digest.
 Evidence so far: PR #114 passed staging Compose configuration and local runtime CI. No hosted smoke, restore or
 rollback has run. Production dashboard and backend image digests are not recorded yet. Record the accepted and
 wrong-audience token results for the release backend before go/no-go; never record bearer token values.
+
+### C$0 host preflight
+
+Prefer an existing authorized private host. For an OCI Ampere A1 candidate, verify the account is an
+unupgraded Free Tier tenancy. Check availability in the account home region and aggregate Always Free
+allowances for compute, boot and data volumes, backups, and networking. Do not use trial credits, add-ons,
+or paid tenancy features. Stop if capacity, quota, or chargeability cannot be verified.
+
+Local Runtime CI checks native Linux Arm64 builds of the application and the PostgreSQL image, then runs
+the synthetic dashboard, API acceptance, and database restore. It does not establish OCI capacity or
+resource headroom. Before any approved deployment, verify the exact release digests resolve to Linux Arm64
+and measure memory, CPU, and storage with PostgreSQL, identity, backups, and overlapping app revisions.
+Use approved private access and TLS, an unexposed PostgreSQL port, and a dedicated OIDC client and test roles.
+An owned device is a synthetic rehearsal option only. It does not satisfy the hosted launch gate.

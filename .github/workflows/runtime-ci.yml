@@ -161,3 +161,43 @@ jobs:
       - name: Stop local runtime
         if: always()
         run: docker compose down --volumes
+
+  verify-arm64:
+    name: Verify Linux Arm64 runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and start the synthetic stack
+        run: |
+          test "$(uname -m)" = aarch64
+          docker compose up --build --detach --wait
+          for service in backend frontend postgres; do
+            image=$(docker compose images -q "$service")
+            platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
+            test "$platform" = linux/arm64
+            echo "$service: $platform"
+          done
+
+      - name: Verify operator dashboard on Arm64
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dashboard-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/dashboard-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/dashboard-browser/node_modules" node scripts/verify-dashboard-responsive.cjs
+
+      - name: Verify integrated product workflow
+        run: scripts/verify-release-acceptance.sh
+
+      - name: Verify database recovery
+        run: scripts/verify-database-recovery.sh
+
+      - name: Collect service logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop synthetic runtime
+        if: always()
+        run: docker compose down --volumes
