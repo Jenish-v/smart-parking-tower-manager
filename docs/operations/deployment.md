@@ -86,6 +86,26 @@ Evidence so far: PR #114 passed staging Compose configuration and local runtime 
 rollback has run. Production dashboard and backend image digests are not recorded yet. Record the accepted and
 wrong-audience token results for the release backend before go/no-go; never record bearer token values.
 
+### Dec 17, 2026 decision: no-go
+
+The Dec 18 production deployment is not cleared. No authorized C$0 private host, registry access, or
+dedicated OIDC setup has been verified. Do not deploy, publish a stable release, or open ingress.
+
+- Local evidence: [x86 and Arm64 runtime CI](https://github.com/Jenish-v/smart-parking-tower-manager/actions/runs/49938185728)
+  passed synthetic operator workflows and database recovery. The [image rehearsal](https://github.com/Jenish-v/smart-parking-tower-manager/actions/runs/49936864175)
+  verified archive checksums and distinct dashboard manifests with placeholder identity configuration.
+  Neither check verifies deployment against the final image digests.
+- Jenish: authorize the specific C$0 environment and operator audience. Provide private SSH access,
+  permission to pull the approved images, and access to a dedicated OIDC client and operator, administrator,
+  and no-role test accounts. Keep credentials out of GitHub.
+- Release operator: record source revision, exact image digests, and migration version. On private staging,
+  record login, correct- and wrong-audience results, role checks, reservation through receipt, health and logs,
+  an isolated database restore, and an application rollback. Rehearse the production profile with the exact
+  production dashboard image before requesting a new approval.
+
+Allow at least two working days after access is verified and the exact images can be built. No new launch
+date is approved.
+
 ### Arm64 image packaging rehearsal
 
 Use a native Linux Arm64 runner with Docker Buildx (the `docker-container` driver), Bash, and `jq`.

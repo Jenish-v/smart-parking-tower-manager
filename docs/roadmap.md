@@ -117,6 +117,9 @@ future work is limited to verified defects, dependency and security maintenance,
 
 ## First production release
 
+Dec 17, 2026: no-go. The [release decision](operations/deployment.md#dec-17-2026-decision-no-go)
+records the missing hosted evidence and the conditions for reconsideration.
+
 - Verify an authorized C$0 host, identity configuration, and exact release image digests.
 - Run the hosted acceptance, recovery, and rollback drills before the production decision.
 - See the [deployment runbook](operations/deployment.md#v1-release-gate) for requirements and ownership.
