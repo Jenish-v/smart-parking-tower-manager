@@ -86,6 +86,21 @@ Evidence so far: PR #114 passed staging Compose configuration and local runtime 
 rollback has run. Production dashboard and backend image digests are not recorded yet. Record the accepted and
 wrong-audience token results for the release backend before go/no-go; never record bearer token values.
 
+### Arm64 image packaging rehearsal
+
+Use a native Linux Arm64 runner with Docker Buildx (the `docker-container` driver), Bash, and `jq`.
+From a clean checkout of the reviewed revision, set `STAGING_OIDC_ISSUER`, `STAGING_OIDC_CLIENT_ID`,
+`PRODUCTION_OIDC_ISSUER`, and `PRODUCTION_OIDC_CLIENT_ID` to the approved public client metadata.
+Never provide client secrets. Run `bash scripts/build-v1-images.sh <new-output-directory>`.
+The script exports OCI archives, verifies their manifest and configuration digests, records the source
+revision and image manifests, and checks archive SHA-256 sums. The GitHub rehearsal uses reserved placeholder
+issuers; it does not publish or retain archives and its digests are not approved for release.
+
+For a release, verify the approved registry resolves the recorded platform manifest digests and
+run the hosted acceptance checks against those exact images, including the production dashboard with
+its own client. Record PostgreSQL's approved digest separately. Keep the previous app digests available
+for rollback. Packaging success does not establish login, role, capacity, restore, or rollback evidence.
+
 ### C$0 host preflight
 
 Prefer an existing authorized private host. For an OCI Ampere A1 candidate, verify the account is an
