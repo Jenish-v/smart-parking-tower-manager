@@ -68,3 +68,38 @@ After any real recovery, verify at minimum:
 
 Record the backup timestamp, incident or drill identifier, restored environment, start and completion times, operator,
 verification results, and follow-up actions. Never place credentials or personal data in the recovery record.
+
+## Redmi / Termux private rehearsal
+
+This is for the already-running synthetic Wi-Fi rehearsal only. It is not authenticated staging or production.
+Keep PostgreSQL and the backend on loopback. Do not expose the app outside trusted home Wi-Fi.
+Use matching PostgreSQL client tools, Bash, and GnuPG. These commands do not stop or replace the source database.
+
+1. On the owner-controlled recovery computer, generate or select an encryption-capable GnuPG key and verify its
+   fingerprint. Import only the public key on the phone. Keep the private key and its passphrase off the phone.
+2. From the dashboard, exit a synthetic vehicle and write down its receipt UUID. In Termux, from the updated checkout:
+
+   ```bash
+   export PGPORT=55432
+   export PGUSER=<rehearsal-database-role>
+   bash scripts/termux-recovery.sh backup smart_parking <verified-recipient-fingerprint> "$HOME/redmi-rehearsal.gpg"
+   ```
+
+   Substitute the actual local database name if different. Keep database credentials out of shell history and use
+   the existing local credential setup. Choose a new filename each time.
+3. Copy only the encrypted archive to the authorized recovery computer. No provider is assumed. Keep the phone copy
+   until the independently stored copy has passed a restore.
+4. On the recovery computer, use a separate local PostgreSQL instance and its local role with database-create
+   permission. Use the port for that instance, the same repository revision, and the recipient private key.
+
+   ```bash
+   bash scripts/termux-recovery.sh restore smart_parking_restore_redmi <receipt-uuid> /path/to/redmi-rehearsal.gpg
+   ```
+
+   The restore refuses the application database name and will not reuse an existing target. Success requires 7,200
+   spaces and the exact completed-session receipt. Use a new scratch name for a repeat; only remove the scratch
+   database after recording the result. A successful backup alone does not prove recoverability.
+
+Private HTTPS, named operator authentication, and phone restart/persistence checks require a separate on-device
+rehearsal. Do not bypass certificate checks, reuse default credentials for operators, enable port forwarding, or
+treat Android background execution as a service guarantee.
