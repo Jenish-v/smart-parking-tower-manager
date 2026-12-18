@@ -148,6 +148,30 @@ jobs:
       - name: Verify database recovery
         run: scripts/verify-database-recovery.sh
 
+      - name: Verify encrypted Termux backup and isolated receipt restore
+        run: |
+          postgres_container=$(docker compose ps -q postgres)
+          docker run --rm --network "container:$postgres_container" \
+            --mount "type=bind,source=$PWD/scripts,target=/scripts,readonly" \
+            -e PGUSER=smart_parking -e PGPASSWORD=smart_parking -e PGPORT=5432 \
+            --entrypoint sh postgres:17-alpine -ec '
+              apk add --no-cache bash gnupg
+              export GNUPGHOME=$(mktemp -d)
+              gpg --batch --pinentry-mode loopback --passphrase "" \
+                --quick-generate-key recovery-test@example.invalid default default 1d
+              fingerprint=$(gpg --batch --with-colons --list-keys | awk -F: '\''$1 == "fpr" && !seen++ { print $10 }'\'')
+              receipt=$(psql -XAt -h 127.0.0.1 -d smart_parking -c "SELECT id FROM parking_receipts ORDER BY id LIMIT 1")
+              bash -n /scripts/termux-recovery.sh
+              bash /scripts/termux-recovery.sh backup smart_parking "$fingerprint" /tmp/receipt.gpg
+              if bash /scripts/termux-recovery.sh backup smart_parking "$fingerprint" /tmp/receipt.gpg; then exit 1; fi
+              if bash /scripts/termux-recovery.sh restore smart_parking "$receipt" /tmp/receipt.gpg; then exit 1; fi
+              cp /tmp/receipt.gpg /tmp/damaged.gpg
+              truncate -s 24 /tmp/damaged.gpg
+              if bash /scripts/termux-recovery.sh restore smart_parking_restore_damaged "$receipt" /tmp/damaged.gpg; then exit 1; fi
+              [ "$(psql -XAt -h 127.0.0.1 -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = '\''smart_parking_restore_damaged'\''")" = 0 ]
+              bash /scripts/termux-recovery.sh restore smart_parking_restore_ci "$receipt" /tmp/receipt.gpg
+            '
+
       - name: Verify graceful shutdown
         run: scripts/verify-graceful-shutdown.sh
 
