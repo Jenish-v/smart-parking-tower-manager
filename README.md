@@ -6,6 +6,23 @@ parking-session, and reservation-domain modules, a versioned REST API, PostgreSQ
 automated backend and frontend checks. Pricing includes versioned rate plans, exact fee calculation, immutable receipts,
 and append-only manual adjustments. The local reference rate is test data, not an active operating price.
 
+## Dashboard screenshots
+
+Local demo using the 7,200-space reference facility and synthetic vehicle data. The screenshots use the development
+profile; deployed environments require OIDC.
+
+![Occupancy overview showing the garage badge, facility totals, and floor occupancy](docs/screenshots/overview.jpg)
+
+*Overview: one vehicle checked in, with availability by floor.*
+
+![Reservations dashboard showing a confirmed reservation for the synthetic vehicle](docs/screenshots/reservations.jpg)
+
+*Reservations: create a claim for an arrival window and look it up by vehicle.*
+
+![Parking Operations dashboard showing checkout, the assigned space, and the issued receipt](docs/screenshots/entry-exit.jpg)
+
+*Entry and exit: the checkout receipt shows the same space assigned at check-in.*
+
 ## Release status
 
 The current version is `v0.1.0-rc.5`, a maintenance release candidate containing verified frontend dependency and toolchain updates. A fresh
