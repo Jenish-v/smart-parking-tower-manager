@@ -172,6 +172,23 @@ jobs:
               bash /scripts/termux-recovery.sh restore smart_parking_restore_ci "$receipt" /tmp/receipt.gpg
             '
 
+      - name: Verify synthetic receipt survives a restart
+        run: |
+          facility=d936bb7d-3027-47aa-a47b-d04a37e07310
+          receipt=$(curl --fail --silent --show-error --get \
+            --data-urlencode 'vehicleIdentifier=DEMO 501' \
+            "http://127.0.0.1:5173/api/v1/facilities/$facility/parking-sessions" |
+            jq -er 'first(.[] | select(.status == "COMPLETED") | .receipt.receiptId)')
+          if bash scripts/verify-rehearsal-receipt.sh 'DEMO 501' 00000000-0000-0000-0000-000000000000; then
+            echo "A missing receipt was accepted" >&2
+            exit 1
+          fi
+          bash scripts/verify-rehearsal-receipt.sh 'DEMO 501' "$receipt" > "$RUNNER_TEMP/receipt-before.json"
+          docker compose stop --timeout 30 frontend backend postgres
+          docker compose up --detach --wait
+          bash scripts/verify-rehearsal-receipt.sh 'DEMO 501' "$receipt" > "$RUNNER_TEMP/receipt-after.json"
+          cmp "$RUNNER_TEMP/receipt-before.json" "$RUNNER_TEMP/receipt-after.json"
+
       - name: Verify graceful shutdown
         run: scripts/verify-graceful-shutdown.sh
 
