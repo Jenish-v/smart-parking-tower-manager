@@ -100,6 +100,31 @@ Use matching PostgreSQL client tools, Bash, and GnuPG. These commands do not sto
    spaces and the exact completed-session receipt. Use a new scratch name for a repeat; only remove the scratch
    database after recording the result. A successful backup alone does not prove recoverability.
 
-Private HTTPS, named operator authentication, and phone restart/persistence checks require a separate on-device
-rehearsal. Do not bypass certificate checks, reuse default credentials for operators, enable port forwarding, or
-treat Android background execution as a service guarantee.
+### Repeatable restart check
+
+Once the encrypted backup and isolated restore have passed, use the same completed synthetic plate and receipt
+UUID. From the Redmi checkout, run `git pull --ff-only` if the checkout is behind. In Termux:
+
+```bash
+receipt='REPLACE_WITH_RECEIPT_UUID'
+before=$(bash scripts/verify-rehearsal-receipt.sh 'DEMO 501' "$receipt")
+```
+
+Use the same synthetic plate everywhere; do not issue another receipt for this check. In the original Termux
+sessions, stop Vite and the backend with Ctrl+C. Stop the loopback PostgreSQL instance with
+`pg_ctl -D "$PGDATA" -m fast -w stop` only if `PGDATA` identifies the existing rehearsal cluster. Restart that same
+cluster using its existing port 55432 and loopback settings, then restart the backend (8080) and Vite (5173)
+with their original commands. Do not initialize a cluster, reset fixtures, or delete its data directory.
+
+```bash
+after=$(bash scripts/verify-rehearsal-receipt.sh 'DEMO 501' "$receipt")
+test -n "$before" && test "$before" = "$after"
+```
+
+The check reads the receipt through the dashboard's loopback proxy, with no writes. On the same trusted Wi-Fi,
+reload the dashboard on the iPhone and find the vehicle in Session search. Confirm the session is completed and
+the total matches. CI runs an equivalent stop/start against a disposable Compose database, not Android.
+
+Private HTTPS, named operator authentication, and on-device results are still unverified. Do not bypass
+certificate checks, reuse shared defaults for operator login, enable port forwarding, or treat Android background
+execution as a service guarantee.
