@@ -44,7 +44,7 @@ VITE_OIDC_SCOPE=openid profile
 
 The authority and client ID must be set together. Register `${dashboardOrigin}/auth/callback` as an allowed redirect URI
 and the dashboard origin as an allowed post-logout redirect URI. The client must be public, require authorization code
-flow with PKCE, and receive an access token whose issuer and `roles` claim satisfy the backend configuration. Vite
+flow with PKCE, and receive an access token whose issuer, audience, `roles`, and `facility_roles` satisfy the backend configuration. Vite
 variables are public build inputs and must not contain client secrets. The Dockerfile accepts the same names as build
 arguments.
 

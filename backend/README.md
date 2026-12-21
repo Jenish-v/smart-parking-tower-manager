@@ -35,7 +35,7 @@ DEPLOYMENT_ENVIRONMENT=production
 
 Override every value through environment variables outside local development. Flyway applies the production schema
 from `src/main/resources/db/migration`. Security is enabled by default. Non-local startup fails without a discoverable
-OpenID Connect issuer. JWTs must contain a `roles` claim with `OPERATOR` or `ADMIN`.
+OpenID Connect issuer. Facility API calls require `OPERATOR` or `ADMIN` in both `roles` and the requested facility's `facility_roles` entry.
 
 Activate the `local` profile to load the 7,200-space reference fixture and disable authentication for self-contained
 development:
@@ -110,7 +110,7 @@ adjustment plus its audit event atomically. `ADMIN` can query append-only facili
 the fixed `local-development` actor because authentication is disabled. Additional Actuator endpoints require an
 explicit architecture and security review.
 
-The Prometheus endpoint includes JVM, process, HTTP server, Tomcat, and database-pool telemetry. It requires `ADMIN`
+The Prometheus endpoint includes JVM, process, HTTP server, Tomcat, and database-pool telemetry. It requires `MONITOR`
 when security is enabled. Console output uses Elastic Common Schema JSON by default. Every HTTP response includes an
 `X-Request-ID`; a valid caller value is preserved, otherwise the service generates one. The same value appears as
 `request.id` on the structured request-completion log event. Set `CONSOLE_LOG_STRUCTURED_FORMAT` only when the target

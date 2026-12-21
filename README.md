@@ -79,14 +79,14 @@ an immutable receipt in the same transaction. Vehicle history presents completed
 receipt statement API exposes the original charge, append-only signed adjustments, and adjusted total. Adjustment
 commands are replay-safe and cannot reduce a statement below zero. The dashboard uses OpenID Connect authorization code
 flow with PKCE, stores its session in browser session storage, and attaches the current access token to API and streamed
-occupancy requests. The backend validates the token and separates operator access from administrator-only fee
-adjustments. Fee adjustments derive the actor from the validated token subject and append an immutable audit event in
+occupancy requests. The backend validates the token, checks the role assigned to the requested facility, and reserves
+fee adjustments for administrators of that facility. Fee adjustments derive the actor from the validated token subject and append an immutable audit event in
 the same transaction. Administrators can inspect facility audit history through the API. Production deployment remains
 planned. Session, receipt, adjustment, audit, and idempotency histories are retained without automated deletion until a
 production retention policy is approved.
 
 The backend publishes JVM, process, database-pool, Tomcat, and HTTP request metrics in Prometheus format. Secured
-environments restrict the scrape endpoint to administrators; local mode leaves it available to the self-contained
+environments restrict the scrape endpoint to the `MONITOR` role; local mode leaves it available to the self-contained
 stack. It accepts W3C trace context and exports sampled spans over OTLP/HTTP. The local runtime includes an in-memory
 Jaeger service for trace inspection. Console logs use Elastic Common Schema JSON and include a validated or generated
 `X-Request-ID` on each request completion event. Request logs exclude query strings, request bodies, credentials, and
@@ -165,8 +165,8 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 The service listens on port 8080. Health endpoints are under `/actuator/health`, and the OpenAPI contract is available
-at `/openapi.yaml`. Prometheus metrics are available at `/actuator/prometheus`; secured environments require an
-administrator bearer token.
+at `/openapi.yaml`. Prometheus metrics are available at `/actuator/prometheus`; secured environments require a
+`MONITOR` bearer token.
 
 ## Frontend setup
 

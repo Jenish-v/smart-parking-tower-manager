@@ -5,7 +5,8 @@ The backend exposes parking-session operations under `/api/v1`. The maintained O
 
 With security enabled, every `/api/v1` request requires an access token issued by the configured OpenID Connect
 provider. Add `Authorization: Bearer <token>` to the examples below. Tokens need an `OPERATOR` or `ADMIN` value in the
-`roles` claim. Fee adjustments and audit history require `ADMIN`. Health probes and `/openapi.yaml` are public.
+`roles` claim and the same role in `facility_roles` for the requested facility. Fee adjustments and audit history
+require `ADMIN` in that facility. Health probes and `/openapi.yaml` are public.
 
 ## Commands
 
