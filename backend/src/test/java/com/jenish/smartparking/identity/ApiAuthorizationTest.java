@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(properties = {
         "smart-parking.security.enabled=true",
         "smart-parking.security.issuer-uri=https://identity.example.test",
+        "management.endpoints.web.exposure.include=health,info,prometheus",
         "spring.flyway.enabled=false",
         "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
 })
