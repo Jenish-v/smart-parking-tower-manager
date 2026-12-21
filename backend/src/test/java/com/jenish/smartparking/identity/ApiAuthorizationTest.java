@@ -41,6 +41,7 @@ class ApiAuthorizationTest {
     private static final String FACILITY_ID = "d936bb7d-3027-47aa-a47b-d04a37e07310";
 
     private static final String SECOND_FACILITY = "ea7a411a-e748-49e6-92de-e86b050da367";
+
     private static final String RECORD_ID = "ed11775b-11bd-4dc1-92f5-0db1cb1258da";
 
     @Autowired
@@ -144,6 +145,7 @@ class ApiAuthorizationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
+
     @Test
     void rejectsEveryImplementedRouteOutsideTheAdminsAssignedFacility() throws Exception {
         String receipt = "/parking-sessions/" + RECORD_ID + "/receipt";

@@ -34,6 +34,7 @@ public class SecurityConfiguration {
     private static final String FACILITY_PATH = "/api/v1/facilities/{facilityId}";
 
     private static final String ADJUSTMENT_PATH = FACILITY_PATH + "/parking-sessions/*/receipt/adjustments/*";
+
     private static final String AUDIT_PATH = FACILITY_PATH + "/audit-events";
 
     @Bean
