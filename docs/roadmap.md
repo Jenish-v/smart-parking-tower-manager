@@ -93,7 +93,9 @@ future work is limited to verified defects, dependency and security maintenance,
 - Integrate OpenID Connect. Backend and dashboard implemented.
 - Add operator and administrator roles. Backend implemented.
 - Record sensitive actions in append-only audit history. Implemented.
-- Test authentication and authorization boundaries. Implemented.
+- Test authentication and authorization boundaries. Backend route checks require an issuer-managed facility role.
+  Provisioning two named accounts with a trusted issuer, database-level isolation rehearsal, and dashboard facility
+  selection remain to be verified or implemented.
 
 ## Milestone 13: Operations and hardening
 

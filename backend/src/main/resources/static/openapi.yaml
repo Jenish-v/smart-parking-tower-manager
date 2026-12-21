@@ -299,7 +299,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Token issued by the configured OpenID Connect provider.
+      description: |
+        Access token issued for this API by the configured OpenID Connect provider. For facility operations,
+        the required role must appear in both `roles` and the `facility_roles` entry for the requested facility UUID.
   parameters:
     FacilityId:
       name: facilityId

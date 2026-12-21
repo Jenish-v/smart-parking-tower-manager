@@ -8,7 +8,8 @@ ingress or open firewall ports. The login page itself can be reached through the
 ## Prepare and start
 
 - Register a dedicated OIDC public SPA client using authorization code with PKCE. Use a staging-only issuer and
-  users; grant one user `OPERATOR`, one `ADMIN`, and one neither role. Configure the access token's `roles` claim.
+  users; grant one user `OPERATOR`, one `ADMIN`, and one neither role. For each assigned account, configure the access
+  token's `roles` claim and its `facility_roles` mapping for the intended facility. See [identity and authorization](../architecture/identity.md).
   Register `http://localhost:15173/auth/callback` and `http://localhost:15173` for sign-in and logout.
   Configure a dedicated API audience in the access token and supply `STAGING_OIDC_API_AUDIENCE`.
   The API requires both issuer and audience when security is enabled.

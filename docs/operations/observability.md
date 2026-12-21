@@ -9,7 +9,7 @@ vendor. The maintained local stack exports OpenTelemetry Protocol traces to an i
 HikariCP, JDBC connection, application-startup, log-event, and Spring MVC request metrics supplied by Spring Boot and
 Micrometer.
 
-When authentication is enabled, the endpoint requires a bearer token with the `ADMIN` role. Health probes remain
+When authentication is enabled, the endpoint requires a bearer token with the `MONITOR` role. Health probes remain
 public so an orchestrator can make liveness and readiness decisions without credentials. Local mode disables
 authentication and permits direct scraping.
 
