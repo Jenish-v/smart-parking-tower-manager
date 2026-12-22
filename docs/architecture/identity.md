@@ -51,9 +51,13 @@ VITE_OIDC_SCOPE=openid profile
 The issuer must publish standard OpenID Provider metadata and a JSON Web Key Set. The public browser client must allow
 the dashboard callback and logout origins, require PKCE, and request an API access token with the configured audience, `roles`, and `facility_roles` claims. Provider provisioning,
 account onboarding, and verification with a real issuer remain deployment work. The dashboard still targets one configured
-`VITE_FACILITY_ID` per build; facility selection and a two-facility database rehearsal are not implemented by this gate. Fee adjustments derive
+`VITE_FACILITY_ID` per build; facility selection is not implemented. Fee adjustments derive
 their actor from the token subject. The adjustment and corresponding audit event commit in the same transaction.
 
 Audit events record facility, actor subject, action, target type, target identifier, and occurrence time. PostgreSQL
 triggers reject updates and deletes, and only administrators can query the newest-first facility history. Local mode
 uses the explicit `local-development` actor because it deliberately has no authenticated principal.
+
+The two-facility PostgreSQL test exercises persisted occupancy, session history, reservations, receipts, adjustments, and
+audit history through the secured API. It also supplies other-facility reservation and session IDs under the caller's
+own facility path. Its token decoder is stubbed; it does not verify browser sign-in or a deployed identity provider.
