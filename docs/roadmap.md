@@ -94,8 +94,8 @@ future work is limited to verified defects, dependency and security maintenance,
 - Add operator and administrator roles. Backend implemented.
 - Record sensitive actions in append-only audit history. Implemented.
 - Test authentication and authorization boundaries. Backend route checks require an issuer-managed facility role.
-  Provisioning two named accounts with a trusted issuer, database-level isolation rehearsal, and dashboard facility
-  selection remain to be verified or implemented.
+  PostgreSQL integration tests cover two synthetic facilities and foreign record IDs. Named accounts at a trusted
+  issuer, browser sign-in/sign-out, and dashboard facility selection remain open.
 
 ## Milestone 13: Operations and hardening
 
