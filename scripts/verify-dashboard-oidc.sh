@@ -40,9 +40,13 @@ cleanup() {
 trap cleanup EXIT
 
 wait_http() {
-  local url=$1
+  local url=$1 container=${2:-}
   for (( attempt=0; attempt<120; attempt++ )); do
     if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then return 0; fi
+    if [[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") != true ]]; then
+      echo "$container exited before $url became ready" >&2
+      return 1
+    fi
     sleep 1
   done
   echo "Timed out waiting for $url" >&2
@@ -74,15 +78,15 @@ docker build -t "$backend" backend
 docker run -d --name "$postgres" -p 127.0.0.1:55439:5432 \
   -e POSTGRES_DB=parking_oidc -e POSTGRES_USER=parking_oidc -e POSTGRES_PASSWORD="$db_password" postgres:17-alpine
 docker run -d --name "$issuer_container" --network host \
-  --mount "type=bind,source=$run_dir/realm.json,target=/opt/keycloak/data/import/browser-realm.json,readonly" \
+  --mount "type=bind,source=$run_dir/realm.json,target=/opt/keycloak/data/import/parking-browser-test-realm.json,readonly" \
   quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm --http-host=127.0.0.1 --http-port=18081
-wait_http "$issuer/.well-known/openid-configuration"
+wait_http "$issuer/.well-known/openid-configuration" "$issuer_container"
 docker run -d --name "$backend" --network host \
   -e SERVER_ADDRESS=127.0.0.1 -e SECURITY_ENABLED=true \
   -e OIDC_ISSUER_URI="$issuer" -e OIDC_API_AUDIENCE=parking-browser-test-api \
   -e DB_URL=jdbc:postgresql://127.0.0.1:55439/parking_oidc -e DB_USERNAME=parking_oidc -e DB_PASSWORD="$db_password" \
   -e SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/devdata "$backend"
-wait_http http://127.0.0.1:8080/actuator/health/readiness
+wait_http http://127.0.0.1:8080/actuator/health/readiness "$backend"
 docker exec -i "$postgres" psql -X -v ON_ERROR_STOP=1 -U parking_oidc -d parking_oidc < scripts/oidc/second-facility.sql
 
 export VITE_OIDC_AUTHORITY="$issuer" VITE_OIDC_CLIENT_ID=parking-browser VITE_API_BASE_URL=
