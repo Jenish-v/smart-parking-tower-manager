@@ -1,0 +1,56 @@
+{
+  "realm": "parking-browser-test",
+  "enabled": true,
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "parking-browser",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:15173/auth/callback", "http://127.0.0.1:15174/auth/callback"],
+      "webOrigins": ["http://127.0.0.1:15173", "http://127.0.0.1:15174"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:15173##http://127.0.0.1:15174"
+      },
+      "protocolMappers": [
+        {
+          "name": "Parking API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "parking-browser-test-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "Parking roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "parkingRoles",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "Facility roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "parkingFacilities",
+            "claim.name": "facility_roles",
+            "jsonType.label": "JSON",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -203,6 +203,27 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
+  verify-oidc:
+    name: Verify named dashboard sign-in
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dashboard and browser dependencies
+        run: |
+          npm ci --prefix frontend
+          npm install --prefix "$RUNNER_TEMP/dashboard-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/dashboard-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise OIDC with two synthetic facilities
+        run: NODE_PATH="$RUNNER_TEMP/dashboard-browser/node_modules" bash scripts/verify-dashboard-oidc.sh
+
   verify-arm64:
     name: Verify Linux Arm64 runtime
     runs-on: ubuntu-24.04-arm
