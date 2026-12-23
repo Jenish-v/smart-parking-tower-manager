@@ -23,7 +23,8 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.custom.audience": "parking-browser-test-api",
-            "access.token.claim": "true"
+            "access.token.claim": "true",
+            "id.token.claim": "false"
           }
         },
         {

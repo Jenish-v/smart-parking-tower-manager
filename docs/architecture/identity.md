@@ -64,6 +64,7 @@ own facility path. That test uses a stubbed decoder.
 
 A separate loopback-only Chromium rehearsal in Local Runtime CI starts a disposable Keycloak issuer and PostgreSQL.
 Two Vite dashboard instances target different synthetic facilities. The test requires OIDC PKCE sign-in and sign-out,
-signed access tokens accepted for the caller's occupancy and rejected for the other facility, and a return to the
-operator sign-in page after reload. This is not evidence of hosted identity policy or physical Safari behavior. The
+signed access tokens accepted for the caller's occupancy and rejected for the other facility, a signed ID token with
+the browser audience rejected by the API, and a return to the operator sign-in page after reload. This is not evidence
+of hosted identity policy or physical Safari behavior. The
 test issuer and generated accounts must not be used for staging or production.

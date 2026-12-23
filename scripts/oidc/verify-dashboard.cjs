@@ -35,6 +35,9 @@ async function verifyAccount(page, own, other) {
   await page.locator('#password').fill(own.password)
   const dashboardResponse = page.waitForResponse((response) =>
     response.url() === own.origin + occupancy(own.facility))
+  const tokenResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') &&
+    response.request().method() === 'POST')
   await page.locator('#kc-login').click()
   const response = await dashboardResponse
   assert.equal(response.status(), 200, 'the secured API must accept the dashboard access token')
@@ -45,6 +48,12 @@ async function verifyAccount(page, own, other) {
 
   const authorization = await response.request().headerValue('authorization')
   assert.ok(authorization?.startsWith('Bearer '), 'occupancy request must carry a bearer token')
+  const tokens = await (await tokenResponse).json()
+  assert.ok(typeof tokens.id_token === 'string', 'issuer must return an ID token for the browser client')
+  const wrongAudience = await page.request.get(own.origin + occupancy(own.facility), {
+    headers: { authorization: 'Bearer ' + tokens.id_token },
+  })
+  assert.equal(wrongAudience.status(), 401, 'the API must reject the signed token intended for the SPA')
   const otherResponse = await page.request.get(own.origin + occupancy(other.facility), {
     headers: { authorization },
   })
@@ -59,7 +68,7 @@ async function verifyAccount(page, own, other) {
   await page.reload()
   await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
   assert.equal((await page.request.get(own.origin + occupancy(own.facility))).status(), 401)
-  console.log(own.displayName + ': PKCE sign-in, own occupancy, cross-facility denial, and sign-out passed')
+  console.log(own.displayName + ': PKCE sign-in, own occupancy, audience rejection, facility denial, and sign-out passed')
 }
 
 async function main() {

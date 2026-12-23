@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+for tool in docker jq openssl curl node; do
+  command -v "$tool" >/dev/null || { echo "OIDC rehearsal requires $tool" >&2; exit 127; }
+done
+
 # Linux Docker host networking lets Spring and the two browser entry points use the exact same issuer URI.
 # This is an isolated test runner only. Every listener binds to the host's loopback.
 root=$(pwd)
