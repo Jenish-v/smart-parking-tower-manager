@@ -60,4 +60,10 @@ uses the explicit `local-development` actor because it deliberately has no authe
 
 The two-facility PostgreSQL test exercises persisted occupancy, session history, reservations, receipts, adjustments, and
 audit history through the secured API. It also supplies other-facility reservation and session IDs under the caller's
-own facility path. Its token decoder is stubbed; it does not verify browser sign-in or a deployed identity provider.
+own facility path. That test uses a stubbed decoder.
+
+A separate loopback-only Chromium rehearsal in Local Runtime CI starts a disposable Keycloak issuer and PostgreSQL.
+Two Vite dashboard instances target different synthetic facilities. The test requires OIDC PKCE sign-in and sign-out,
+signed access tokens accepted for the caller's occupancy and rejected for the other facility, and a return to the
+operator sign-in page after reload. This is not evidence of hosted identity policy or physical Safari behavior. The
+test issuer and generated accounts must not be used for staging or production.

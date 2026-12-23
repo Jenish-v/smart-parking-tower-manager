@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
 import { AuthCallbackPage } from './auth/AuthCallbackPage'
@@ -11,8 +11,9 @@ import { SessionsPage } from './pages/SessionsPage'
 
 export function App() {
   const { enabled, loading, user, error } = useAuth()
+  const { pathname } = useLocation()
 
-  if (window.location.pathname === '/auth/callback') {
+  if (pathname === '/auth/callback') {
     return <Routes><Route path="auth/callback" element={<AuthCallbackPage />} /></Routes>
   }
   if (loading) {
