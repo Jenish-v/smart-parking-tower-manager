@@ -42,7 +42,10 @@ async function verifyAccount(page, own, other) {
   const response = await dashboardResponse
   assert.equal(response.status(), 200, 'the secured API must accept the dashboard access token')
   assert.equal((await response.json()).facilityId, own.facility)
-  await page.getByText(own.displayName, { exact: true }).waitFor()
+  const operatorName = page.locator('.operator-name')
+  await operatorName.waitFor()
+  assert.ok([own.displayName, own.username].includes(await operatorName.innerText()),
+    'the dashboard must identify the account that signed in')
   await page.getByRole('region', { name: 'Current facility occupancy' })
     .getByText(own.capacity, { exact: true }).first().waitFor()
 

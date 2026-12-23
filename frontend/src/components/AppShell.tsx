@@ -23,7 +23,7 @@ export function AppShell() {
         </div>
         <div className="environment-status">
           <span className="status-dot" aria-hidden="true" />
-          {enabled ? displayName : 'Local development'}
+          {enabled ? <span className="operator-name">{displayName}</span> : 'Local development'}
           {enabled && (
             <button className="sign-out-button" type="button" onClick={() => void signOut()}>Sign out</button>
           )}
