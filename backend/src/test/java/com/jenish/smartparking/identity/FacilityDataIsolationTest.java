@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,6 +72,7 @@ class FacilityDataIsolationTest {
         stubToken(north);
         stubToken(south);
 
+        verifyFacilityDiscovery(north, south);
         var northRecords = createRecords(north);
         var southRecords = createRecords(south);
 
@@ -78,6 +80,35 @@ class FacilityDataIsolationTest {
         verifyBoundary(south, north, northRecords);
         verifyOwnRecords(north, northRecords);
         verifyOwnRecords(south, southRecords);
+    }
+
+    private void verifyFacilityDiscovery(Admin north, Admin south) throws Exception {
+        String directory = "/api/v1/facilities";
+        mvc.perform(get(directory)).andExpect(status().isUnauthorized());
+        mvc.perform(auth(north, get(directory)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(north.facility()))
+                .andExpect(jsonPath("$[0].name").value("Reference Tower"));
+        mvc.perform(auth(south, get(directory))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(south.facility()));
+
+        String mixed = "mixed-discovery";
+        when(decoder.decode(mixed)).thenReturn(Jwt.withTokenValue(mixed)
+                .header("alg", "RS256").subject(mixed)
+                .claim("roles", List.of("OPERATOR"))
+                .claim("facility_roles", Map.of(
+                        north.facility(), List.of("OPERATOR"),
+                        south.facility(), List.of("ADMIN"),
+                        UUID.randomUUID().toString(), List.of("OPERATOR"),
+                        "not-a-facility", List.of("OPERATOR")))
+                .build());
+        mvc.perform(get(directory).header("Authorization", "Bearer " + mixed))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(north.facility()));
     }
 
     private Records createRecords(Admin admin) throws Exception {

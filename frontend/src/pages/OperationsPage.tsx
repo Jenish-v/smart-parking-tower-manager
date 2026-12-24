@@ -4,7 +4,7 @@ import { createCommandId } from '../api/commandId'
 import { ApiError, enterVehicle, exitVehicle, type ParkingSession, type SpaceSize } from '../api/parkingSessions'
 import { PageHeader } from '../components/PageHeader'
 import { SessionResult } from '../components/SessionResult'
-import { referenceFacilityId } from '../config'
+import { useFacility } from '../facility/FacilityContext'
 
 type Operation = 'entry' | 'exit'
 
@@ -19,6 +19,7 @@ function errorMessage(error: unknown) {
 }
 
 export function OperationsPage() {
+  const { id: facilityId } = useFacility()
   const [entryVehicle, setEntryVehicle] = useState('')
   const [requiredSize, setRequiredSize] = useState<SpaceSize>('SMALL')
   const [exitVehicleId, setExitVehicleId] = useState('')
@@ -53,7 +54,7 @@ export function OperationsPage() {
     const vehicleIdentifier = entryVehicle.trim()
     const signature = `entry:${vehicleIdentifier}:${requiredSize}`
     void runOperation('entry', signature, (key) =>
-      enterVehicle(referenceFacilityId, { vehicleIdentifier, requiredSize }, key),
+      enterVehicle(facilityId, { vehicleIdentifier, requiredSize }, key),
     )
   }
 
@@ -61,7 +62,7 @@ export function OperationsPage() {
     event.preventDefault()
     const vehicleIdentifier = exitVehicleId.trim()
     const signature = `exit:${vehicleIdentifier}`
-    void runOperation('exit', signature, (key) => exitVehicle(referenceFacilityId, vehicleIdentifier, key))
+    void runOperation('exit', signature, (key) => exitVehicle(facilityId, vehicleIdentifier, key))
   }
 
   return (
