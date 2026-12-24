@@ -8,6 +8,31 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /api/v1/facilities:
+    get:
+      operationId: listAssignedFacilities
+      summary: List facilities assigned to the authenticated account
+      description: Returns existing facilities where the access token grants a matching OPERATOR or ADMIN role. Returns an empty array when no assignment applies.
+      responses:
+        '200':
+          description: Assigned facilities, ordered by name and ID
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FacilitySummary'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/facilities/{facilityId}/parking-sessions/entries:
     post:
       operationId: enterVehicle
@@ -351,6 +376,15 @@ components:
         type: string
         format: uuid
   schemas:
+    FacilitySummary:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     EntryParkingSessionRequest:
       type: object
       additionalProperties: false

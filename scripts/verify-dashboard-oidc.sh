@@ -6,7 +6,7 @@ for tool in docker jq openssl curl node; do
   command -v "$tool" >/dev/null || { echo "OIDC rehearsal requires $tool" >&2; exit 127; }
 done
 
-# Linux Docker host networking lets Spring and the two browser entry points use the exact same issuer URI.
+# Linux Docker host networking lets Spring and the browser use the exact same issuer URI.
 # This is an isolated test runner only. Every listener binds to the host's loopback.
 root=$(pwd)
 run_dir=$(mktemp -d)
@@ -17,24 +17,20 @@ backend="$name-backend"
 issuer=http://127.0.0.1:18081/realms/parking-browser-test
 north=d936bb7d-3027-47aa-a47b-d04a37e07310
 south=ea7a411a-e748-49e6-92de-e86b050da367
-north_pid=
-south_pid=
+dashboard_pid=
 
 cleanup() {
   local result=$?
-  if [[ -n $north_pid ]]; then kill "$north_pid" 2>/dev/null || true; fi
-  if [[ -n $south_pid ]]; then kill "$south_pid" 2>/dev/null || true; fi
+  if [[ -n $dashboard_pid ]]; then kill "$dashboard_pid" 2>/dev/null || true; fi
   if (( result != 0 )); then
     docker logs --tail 40 "$issuer_container" 2>&1 || true
     docker logs --tail 40 "$backend" 2>&1 || true
-    for log in "$run_dir/north.log" "$run_dir/south.log"; do
-      if [[ -f $log ]]; then tail -20 "$log"; fi
-    done
+    if [[ -f $run_dir/dashboard.log ]]; then tail -20 "$run_dir/dashboard.log"; fi
   fi
   for container in "$backend" "$issuer_container" "$postgres"; do
     docker rm -fv "$container" >/dev/null 2>&1 || true
   done
-  rm -f "$run_dir/realm.json" "$run_dir/north.log" "$run_dir/south.log"
+  rm -f "$run_dir/realm.json" "$run_dir/dashboard.log"
   rmdir "$run_dir"
 }
 trap cleanup EXIT
@@ -91,9 +87,7 @@ docker exec -i "$postgres" psql -X -v ON_ERROR_STOP=1 -U parking_oidc -d parking
 
 export VITE_OIDC_AUTHORITY="$issuer" VITE_OIDC_CLIENT_ID=parking-browser VITE_API_BASE_URL=
 export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--dns-result-order=ipv4first"
-VITE_FACILITY_ID="$north" node frontend/node_modules/vite/bin/vite.js frontend --host 127.0.0.1 --port 15173 --strictPort > "$run_dir/north.log" 2>&1 &
-north_pid=$!
-VITE_FACILITY_ID="$south" node frontend/node_modules/vite/bin/vite.js frontend --host 127.0.0.1 --port 15174 --strictPort > "$run_dir/south.log" 2>&1 &
-south_pid=$!
-for port in 15173 15174; do wait_http "http://127.0.0.1:$port"; done
+node frontend/node_modules/vite/bin/vite.js frontend --host 127.0.0.1 --port 15173 --strictPort > "$run_dir/dashboard.log" 2>&1 &
+dashboard_pid=$!
+wait_http http://127.0.0.1:15173
 node "$root/scripts/oidc/verify-dashboard.cjs"

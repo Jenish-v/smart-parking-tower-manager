@@ -92,6 +92,10 @@ a { color: inherit; }
 .sign-out-button:hover { background: rgb(255 255 255 / 10%); }
 .sign-out-button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
+.facility-control { min-width: 0; margin-bottom: 0.75rem; overflow-wrap: anywhere; }
+.facility-control p { margin: 0; }
+.facility-control select { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.25rem; }
+
 .auth-page {
   display: grid;
   align-content: center;

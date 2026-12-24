@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 
 import { ApiError, listVehicleHistory, type ParkingSession } from '../api/parkingSessions'
 import { PageHeader } from '../components/PageHeader'
-import { referenceFacilityId } from '../config'
+import { useFacility } from '../facility/FacilityContext'
 
 function formatTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -16,6 +16,7 @@ function formatMinorUnits(amount: number, currency: string) {
 }
 
 export function SessionsPage() {
+  const { id: facilityId } = useFacility()
   const [vehicle, setVehicle] = useState('')
   const [searchedVehicle, setSearchedVehicle] = useState('')
   const [sessions, setSessions] = useState<ParkingSession[]>([])
@@ -30,7 +31,7 @@ export function SessionsPage() {
     setSessions([])
     setSearchedVehicle(vehicleIdentifier)
     try {
-      setSessions(await listVehicleHistory(referenceFacilityId, vehicleIdentifier))
+      setSessions(await listVehicleHistory(facilityId, vehicleIdentifier))
     } catch (requestError) {
       setError(
         requestError instanceof ApiError

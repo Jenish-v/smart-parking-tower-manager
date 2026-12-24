@@ -10,7 +10,7 @@ import {
 } from '../api/reservations'
 import type { SpaceSize } from '../api/parkingSessions'
 import { PageHeader } from '../components/PageHeader'
-import { referenceFacilityId } from '../config'
+import { useFacility } from '../facility/FacilityContext'
 
 function formatTime(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -57,6 +57,7 @@ function ReservationRow({
 }
 
 export function ReservationsPage() {
+  const { id: facilityId } = useFacility()
   const [vehicleIdentifier, setVehicleIdentifier] = useState('')
   const [requiredSize, setRequiredSize] = useState<SpaceSize>('SMALL')
   const [startsAt, setStartsAt] = useState('')
@@ -89,7 +90,7 @@ export function ReservationsPage() {
     try {
       const reservationId = replayIds.current.get(signature) ?? createCommandId()
       replayIds.current.set(signature, reservationId)
-      const reservation = await createReservation(referenceFacilityId, reservationId, command)
+      const reservation = await createReservation(facilityId, reservationId, command)
       replayIds.current.delete(signature)
       setCreated(reservation)
       setVehicleIdentifier('')
@@ -110,7 +111,7 @@ export function ReservationsPage() {
     setReservations([])
     setSearchedVehicle(vehicle)
     try {
-      setReservations(await listVehicleReservations(referenceFacilityId, vehicle))
+      setReservations(await listVehicleReservations(facilityId, vehicle))
     } catch (error) {
       setSearchError(requestError(error))
     } finally {
@@ -122,7 +123,7 @@ export function ReservationsPage() {
     setCancellingId(reservationId)
     setSearchError(null)
     try {
-      const cancelled = await cancelReservation(referenceFacilityId, reservationId)
+      const cancelled = await cancelReservation(facilityId, reservationId)
       setReservations((current) => current.map((item) =>
         item.reservationId === reservationId ? cancelled : item,
       ))

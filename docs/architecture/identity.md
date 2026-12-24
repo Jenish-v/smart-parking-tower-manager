@@ -50,8 +50,11 @@ VITE_OIDC_SCOPE=openid profile
 
 The issuer must publish standard OpenID Provider metadata and a JSON Web Key Set. The public browser client must allow
 the dashboard callback and logout origins, require PKCE, and request an API access token with the configured audience, `roles`, and `facility_roles` claims. Provider provisioning,
-account onboarding, and verification with a real issuer remain deployment work. The dashboard still targets one configured
-`VITE_FACILITY_ID` per build; facility selection is not implemented. Fee adjustments derive
+account onboarding, and verification with an approved issuer remain deployment work. After sign-in the dashboard
+queries `GET /api/v1/facilities`, which uses the same role intersection as facility endpoints and returns only
+existing assigned facilities. One assignment opens automatically; multiple assignments enable a selector. No
+assignment leaves parking workflows closed. Switching facilities resets the open form, results, and occupancy stream.
+`VITE_FACILITY_ID` applies only to the unauthenticated local fixture. Fee adjustments derive
 their actor from the token subject. The adjustment and corresponding audit event commit in the same transaction.
 
 Audit events record facility, actor subject, action, target type, target identifier, and occurrence time. PostgreSQL
@@ -63,8 +66,8 @@ audit history through the secured API. It also supplies other-facility reservati
 own facility path. That test uses a stubbed decoder.
 
 A separate loopback-only Chromium rehearsal in Local Runtime CI starts a disposable Keycloak issuer and PostgreSQL.
-Two Vite dashboard instances target different synthetic facilities. The test requires OIDC PKCE sign-in and sign-out,
+Two named test accounts use the same dashboard origin and receive distinct facility lists. The test requires OIDC PKCE sign-in and sign-out,
 signed access tokens accepted for the caller's occupancy and rejected for the other facility, a signed ID token with
 the browser audience rejected by the API, and a return to the operator sign-in page after reload. This is not evidence
-of hosted identity policy or physical Safari behavior. The
-test issuer and generated accounts must not be used for staging or production.
+of hosted identity policy or physical Safari behavior. The test issuer and generated accounts must not be used for
+staging or production.

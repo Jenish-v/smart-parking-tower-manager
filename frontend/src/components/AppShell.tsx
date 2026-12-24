@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthContext'
+import { useFacility } from '../facility/FacilityContext'
 
 const navigation = [
   { to: '/', label: 'Overview', end: true },
@@ -11,6 +12,7 @@ const navigation = [
 
 export function AppShell() {
   const { enabled, user, signOut } = useAuth()
+  const facility = useFacility()
   const displayName = user?.profile.name ?? user?.profile.preferred_username ?? user?.profile.sub
   return (
     <div className="app-shell">
@@ -31,6 +33,18 @@ export function AppShell() {
       </header>
       <aside className="sidebar" aria-label="Primary navigation">
         <p className="nav-label">Workspace</p>
+        {facility.name && (
+          <div className="facility-control">
+            {facility.choices.length > 1 ? (
+              <label>
+                Facility
+                <select value={facility.id} onChange={(event) => facility.select?.(event.target.value)}>
+                  {facility.choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            ) : <p>{facility.name}</p>}
+          </div>
+        )}
         <nav>
           {navigation.map((item) => (
             <NavLink
@@ -43,13 +57,13 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-note">
+        {!enabled && <div className="sidebar-note">
           <p className="sidebar-note-title">Reference facility</p>
           <p>6 floors · 36 zones · 7,200 spaces</p>
-        </div>
+        </div>}
       </aside>
       <main id="main-content" className="main-content" tabIndex={-1}>
-        <Outlet />
+        <Outlet key={facility.id} />
       </main>
     </div>
   )

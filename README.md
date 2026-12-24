@@ -179,7 +179,8 @@ npm run dev
 ```
 
 The dashboard listens on port 5173. Its development server proxies API requests to the backend on port 8080. It uses the
-reference facility by default; set `VITE_FACILITY_ID` to target another configured facility. Secured builds also require
+reference facility in local mode; set `VITE_FACILITY_ID` to change that local default. Secured dashboards load the
+signed-in account's assigned facilities from the API and require
 `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`; see the frontend guide for provider registration and optional scope
 configuration. Run the frontend lint, test, type-check, and production-build sequence with:
 

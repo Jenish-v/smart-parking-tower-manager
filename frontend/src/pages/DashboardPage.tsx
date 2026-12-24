@@ -1,5 +1,5 @@
 import { PageHeader } from '../components/PageHeader'
-import { referenceFacilityId } from '../config'
+import { useFacility } from '../facility/FacilityContext'
 import { useOccupancy } from '../hooks/useOccupancy'
 
 const numberFormatter = new Intl.NumberFormat('en-CA')
@@ -13,21 +13,22 @@ function utilization(occupied: number, operational: number) {
 }
 
 export function DashboardPage() {
+  const { id: facilityId, name: facilityName } = useFacility()
   const { snapshot, initialLoading, refreshing, error, streamConnected, refresh } =
-    useOccupancy(referenceFacilityId)
+    useOccupancy(facilityId)
 
   const metrics = snapshot ? [
     { label: 'Available', value: snapshot.availableSpaces, detail: 'Operational and unoccupied' },
     { label: 'Occupied', value: snapshot.occupiedSpaces, detail: 'Active allocations' },
     { label: 'Operational', value: snapshot.operationalSpaces, detail: 'Spaces accepting vehicles' },
-    { label: 'Total capacity', value: snapshot.totalSpaces, detail: '6 floors · 36 zones' },
+    { label: 'Total capacity', value: snapshot.totalSpaces, detail: facilityName ? 'Configured parking spaces' : '6 floors · 36 zones' },
   ] : []
 
   return (
     <>
       <PageHeader
         eyebrow="Operator overview"
-        title="Reference tower"
+        title={facilityName ?? 'Reference tower'}
         description="Current facility and floor occupancy from the parking service."
         actions={(
           <div className="occupancy-actions">
@@ -89,13 +90,13 @@ export function DashboardPage() {
 
             <article className="panel system-panel">
               <p className="eyebrow accent">System state</p>
-              <h2>Development environment</h2>
+              <h2>{facilityName ? 'Operating environment' : 'Development environment'}</h2>
               <dl className="status-list">
                 <div><dt>Facility model</dt><dd><span className="status-dot" />Configured</dd></div>
                 <div><dt>Parking API</dt><dd>Available</dd></div>
                 <div><dt>Occupancy snapshot</dt><dd>Connected</dd></div>
                 <div><dt>Streaming</dt><dd>{streamConnected ? 'Connected' : 'Reconnecting'}</dd></div>
-                <div><dt>Authentication</dt><dd>Not implemented</dd></div>
+                <div><dt>Authentication</dt><dd>{facilityName ? 'OpenID Connect' : 'Local development'}</dd></div>
               </dl>
             </article>
           </section>

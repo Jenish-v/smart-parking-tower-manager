@@ -1,12 +1,12 @@
 package com.jenish.smartparking.identity;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -21,7 +21,6 @@ import org.springframework.security.oauth2.jwt.JwtDecoders;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
@@ -56,6 +55,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**", "/openapi.yaml").permitAll()
                         .requestMatchers("/actuator/prometheus").hasRole("MONITOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/facilities").authenticated()
                         .requestMatchers(paths.matcher(ADJUSTMENT_PATH), paths.matcher(AUDIT_PATH))
                                 .access(facilityRole("ADMIN"))
                         .requestMatchers(paths.matcher(FACILITY_PATH + "/**"))
@@ -85,29 +85,19 @@ public class SecurityConfiguration {
     private static AuthorizationManager<RequestAuthorizationContext> facilityRole(String... allowedRoles) {
         return (authentication, context) -> {
             String rawId = context.getVariables().get("facilityId");
-            if (!(authentication.get() instanceof JwtAuthenticationToken token)
-                    || !token.isAuthenticated() || rawId == null
-                    || token.getToken().getSubject() == null || token.getToken().getSubject().isBlank()) {
+            if (rawId == null) {
                 return new AuthorizationDecision(false);
             }
 
-            String id;
+            UUID id;
             try {
-                id = UUID.fromString(rawId).toString();
+                id = UUID.fromString(rawId);
             } catch (IllegalArgumentException exception) {
                 return new AuthorizationDecision(false);
             }
 
-            Object claim = token.getToken().getClaims().get("facility_roles");
-            if (!id.equalsIgnoreCase(rawId) || !(claim instanceof Map<?, ?> membership)
-                    || !(membership.get(id) instanceof List<?> assignedRoles)) {
-                return new AuthorizationDecision(false);
-            }
-
-            boolean allowed = List.of(allowedRoles).stream().anyMatch(role -> assignedRoles.contains(role)
-                    && token.getAuthorities().stream().anyMatch(authority ->
-                            authority.getAuthority().equals("ROLE_" + role)));
-            return new AuthorizationDecision(allowed);
+            return new AuthorizationDecision(id.toString().equalsIgnoreCase(rawId)
+                    && FacilityAccess.allows(authentication.get(), id, allowedRoles));
         };
     }
 

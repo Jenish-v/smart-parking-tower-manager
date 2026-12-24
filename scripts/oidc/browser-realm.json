@@ -10,11 +10,11 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://127.0.0.1:15173/auth/callback", "http://127.0.0.1:15174/auth/callback"],
-      "webOrigins": ["http://127.0.0.1:15173", "http://127.0.0.1:15174"],
+      "redirectUris": ["http://127.0.0.1:15173/auth/callback"],
+      "webOrigins": ["http://127.0.0.1:15173"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://127.0.0.1:15173##http://127.0.0.1:15174"
+        "post.logout.redirect.uris": "http://127.0.0.1:15173"
       },
       "protocolMappers": [
         {

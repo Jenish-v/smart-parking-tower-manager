@@ -30,8 +30,10 @@ npm run dev
 ```
 
 Vite serves the dashboard on `http://localhost:5173` and proxies `/api` and `/openapi.yaml` to
-`http://localhost:8080`. The dashboard targets the reference facility by default. Set `VITE_FACILITY_ID` for another
-configured facility. Set `VITE_API_BASE_URL` only when the API is hosted on another origin; that deployment must also
+`http://localhost:8080`. The local dashboard targets the reference facility by default. Set `VITE_FACILITY_ID` only
+to change that local default. In OIDC mode the API provides the account's assigned facilities. The dashboard opens
+one assignment automatically, offers a selector for several, and blocks the workspace when there are none.
+Set `VITE_API_BASE_URL` only when the API is hosted on another origin; that deployment must also
 configure an appropriate cross-origin policy.
 
 Configure a secured deployment at frontend build time:

@@ -8,6 +8,10 @@ provider. Add `Authorization: Bearer <token>` to the examples below. Tokens need
 `roles` claim and the same role in `facility_roles` for the requested facility. Fee adjustments and audit history
 require `ADMIN` in that facility. Health probes and `/openapi.yaml` are public.
 
+`GET /api/v1/facilities` returns only the existing facilities assigned to the caller, as an array of `{ id, name }`.
+It returns an empty array if no `OPERATOR` or `ADMIN` assignment applies and does not replace authorization on
+individual facility requests. Responses are not cached.
+
 ## Commands
 
 Entry starts a session and assigns the first compatible space:

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
+import { AssignedWorkspace } from './facility/AssignedWorkspace'
 import { AuthCallbackPage } from './auth/AuthCallbackPage'
 import { LoginPage } from './auth/LoginPage'
 import { useAuth } from './auth/AuthContext'
@@ -23,7 +24,7 @@ export function App() {
     return <LoginPage />
   }
 
-  return (
+  const routes = (
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
@@ -34,4 +35,7 @@ export function App() {
       </Route>
     </Routes>
   )
+  return enabled && user
+    ? <AssignedWorkspace key={user.profile.sub} user={user}>{routes}</AssignedWorkspace>
+    : routes
 }
