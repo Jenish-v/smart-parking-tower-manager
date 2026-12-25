@@ -22,8 +22,42 @@ const south = {
 
 const occupancy = (facility) => '/api/v1/facilities/' + facility + '/occupancy'
 
+async function verifyParkingWorkflow(page) {
+  const vehicle = 'DEMO 501'
+  const dateInput = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 16)
+  await page.getByRole('link', { name: 'Reservations' }).click()
+  await page.locator('#reservation-vehicle').fill(vehicle)
+  await page.getByLabel('Arrival window starts').fill(dateInput(10))
+  await page.getByLabel('Arrival window ends').fill(dateInput(20))
+  await page.getByRole('button', { name: 'Create reservation', exact: true }).click()
+  await page.getByText('Reservation confirmed', { exact: true }).waitFor()
+  await page.locator('#reservation-search').fill(vehicle)
+  await page.getByRole('button', { name: 'Search reservations' }).click()
+  const reservation = page.locator('.reservation-row')
+  await reservation.getByRole('button', { name: 'Cancel reservation' }).click()
+  await reservation.getByText('CANCELLED', { exact: true }).waitFor()
+
+  await page.getByRole('link', { name: 'Parking operations' }).click()
+  await page.locator('#entry-vehicle').fill(vehicle)
+  await page.getByRole('button', { name: 'Assign space' }).click()
+  await page.getByText('Entry recorded', { exact: true }).waitFor()
+  const overview = page.getByRole('link', { name: 'Overview' })
+  const occupied = page.locator('.metric-card').filter({ has: page.getByText('Occupied', { exact: true }) })
+  await overview.click()
+  await occupied.getByText('1', { exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Parking operations' }).click()
+  await page.locator('#exit-vehicle').fill(vehicle)
+  await page.getByRole('button', { name: 'Complete exit', exact: true }).click()
+  await page.getByText('Exit completed', { exact: true }).waitFor()
+  await page.locator('.receipt-summary').getByText(/^Receipt [0-9a-f-]+ · \d+ billing increments$/i).waitFor()
+  await overview.click()
+  await occupied.getByText('0', { exact: true }).waitFor()
+  console.log('Packaged dashboard: reservation, check-in, occupancy, checkout, and receipt passed')
+}
+
 async function verifyAccount(page, own, other) {
-  await page.goto(origin)
+  const document = await page.goto(origin)
+  assert.equal(await document.headerValue('x-content-type-options'), 'nosniff')
   await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
   const authorizationRequest = page.waitForRequest((request) =>
     new URL(request.url()).pathname.endsWith('/protocol/openid-connect/auth'))
@@ -71,6 +105,8 @@ async function verifyAccount(page, own, other) {
   assert.equal(otherResponse.status(), 403)
   assert.equal((await otherResponse.json()).code, 'ACCESS_DENIED')
 
+  if (own === north) await verifyParkingWorkflow(page)
+
   const logoutRequest = page.waitForRequest((request) =>
     new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout'))
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -85,9 +121,11 @@ async function verifyAccount(page, own, other) {
 
 async function main() {
   assert.ok(north.password && south.password, 'run via verify-dashboard-oidc.sh')
-  const browser = await chromium.launch()
+  const issuerHost = process.env.OIDC_TEST_ISSUER_HOST
+  assert.equal(issuerHost, 'oidc.parking.test')
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP ' + issuerHost + ' 127.0.0.1'] })
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({ timezoneId: 'UTC' })
     page.setDefaultTimeout(20000)
     await verifyAccount(page, north, south)
     // Reuse the browser so South's credential prompt also checks that North's IdP session ended.
