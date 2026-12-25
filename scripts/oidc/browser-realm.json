@@ -1,6 +1,7 @@
 {
   "realm": "parking-browser-test",
   "enabled": true,
+  "sslRequired": "none",
   "registrationAllowed": false,
   "clients": [
     {

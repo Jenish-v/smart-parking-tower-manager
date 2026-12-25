@@ -82,9 +82,10 @@ revision, record both digests and verify login and operator workflows against th
 access-controlled rehearsal before launch. Do not substitute staging dashboard evidence for that check. Backend image
 promotion remains same-digest.
 
-Evidence so far: PR #114 passed staging Compose configuration and local runtime CI. No hosted smoke, restore or
-rollback has run. Production dashboard and backend image digests are not recorded yet. Record the accepted and
-wrong-audience token results for the release backend before go/no-go; never record bearer token values.
+Evidence so far: PR #114 passed staging Compose configuration and local runtime CI. Local Runtime CI also
+exercises built dashboard and backend containers with a disposable issuer and synthetic data. No hosted smoke,
+restore or rollback has run. Production dashboard and backend registry digests are not recorded yet. Record the
+accepted and wrong-audience token results for the release backend before go/no-go; never record bearer token values.
 
 ### Dec 17, 2026 decision: no-go
 
@@ -120,6 +121,15 @@ For a release, verify the approved registry resolves the recorded platform manif
 run the hosted acceptance checks against those exact images, including the production dashboard with
 its own client. Record PostgreSQL's approved digest separately. Keep the previous app digests available
 for rollback. Packaging success does not establish login, role, capacity, restore, or rollback evidence.
+
+### Packaged dashboard identity rehearsal
+
+The named sign-in job in Local Runtime CI builds the deployment Dockerfiles, records the revision and both local
+image IDs, and starts those images by ID on a disposable Docker network. Only the dashboard and test issuer are
+published, on loopback. The Chromium flow checks both named accounts, facility isolation, audience rejection,
+reservation through receipt, and logout. It also checks that the Nginx access log omits OIDC callback query
+strings. The local image IDs identify the tested containers; they are not approved registry manifest digests.
+The test uses a synthetic issuer and the staging profile, not a hosted or production-profile deployment.
 
 ### C$0 host preflight
 

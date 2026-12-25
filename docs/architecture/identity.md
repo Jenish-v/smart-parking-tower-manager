@@ -65,7 +65,8 @@ The two-facility PostgreSQL test exercises persisted occupancy, session history,
 audit history through the secured API. It also supplies other-facility reservation and session IDs under the caller's
 own facility path. That test uses a stubbed decoder.
 
-A separate loopback-only Chromium rehearsal in Local Runtime CI starts a disposable Keycloak issuer and PostgreSQL.
+A separate loopback-only Chromium rehearsal in Local Runtime CI runs the packaged dashboard and backend with a
+disposable Keycloak issuer and PostgreSQL.
 Two named test accounts use the same dashboard origin and receive distinct facility lists. The test requires OIDC PKCE sign-in and sign-out,
 signed access tokens accepted for the caller's occupancy and rejected for the other facility, a signed ID token with
 the browser audience rejected by the API, and a return to the operator sign-in page after reload. This is not evidence
