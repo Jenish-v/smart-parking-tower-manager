@@ -33,7 +33,7 @@ cleanup() {
   done
   docker network rm "$name" >/dev/null 2>&1 || true
   docker image rm "$backend" "$dashboard" >/dev/null 2>&1 || true
-  rm -f "$run_dir/realm.json"
+  rm -f "$run_dir/realm.json" "$run_dir/rehearsal.dump" "$run_dir/receipt.json"
   rmdir "$run_dir"
 }
 trap cleanup EXIT
@@ -92,20 +92,29 @@ docker run -d --name "$issuer_container" --network "$name" --network-alias "$iss
 wait_ready "$issuer_container" curl -fsS --max-time 2 --noproxy '*' \
   --resolve "$issuer_host:18081:127.0.0.1" "$issuer/.well-known/openid-configuration"
 wait_ready "$postgres" docker exec "$postgres" pg_isready -h 127.0.0.1 -U parking_oidc -d parking_oidc
-docker run -d --name "$backend" --network "$name" --network-alias backend \
-  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-  -e SPRING_PROFILES_ACTIVE=staging -e SECURITY_ENABLED=true \
-  -e OIDC_ISSUER_URI="$issuer" -e OIDC_API_AUDIENCE=parking-browser-test-api \
-  -e DB_URL=jdbc:postgresql://postgres:5432/parking_oidc -e DB_USERNAME=parking_oidc -e DB_PASSWORD="$db_password" \
-  -e SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/devdata "$backend_image"
-wait_ready "$backend" docker exec "$backend" curl -fsS --max-time 2 http://127.0.0.1:8080/actuator/health/readiness
+start_backend() {
+  local database=$1
+  docker run -d --name "$backend" --network "$name" --network-alias backend \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    -e SPRING_PROFILES_ACTIVE=staging -e SECURITY_ENABLED=true \
+    -e OIDC_ISSUER_URI="$issuer" -e OIDC_API_AUDIENCE=parking-browser-test-api \
+    -e DB_URL="jdbc:postgresql://postgres:5432/$database" -e DB_USERNAME=parking_oidc -e DB_PASSWORD="$db_password" \
+    -e SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/devdata "$backend_image"
+  wait_ready "$backend" docker exec "$backend" curl -fsS --max-time 2 http://127.0.0.1:8080/actuator/health/readiness
+}
+
+start_dashboard() {
+  docker run -d --name "$dashboard" --network "$name" -p 127.0.0.1:15173:8080 \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$dashboard_image"
+  wait_ready "$dashboard" curl -fsS --max-time 2 http://127.0.0.1:15173/
+}
+
+start_backend parking_oidc
 docker exec -i "$postgres" psql -X -v ON_ERROR_STOP=1 -U parking_oidc -d parking_oidc < scripts/oidc/second-facility.sql
 
-docker run -d --name "$dashboard" --network "$name" -p 127.0.0.1:15173:8080 \
-  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$dashboard_image"
-wait_ready "$dashboard" curl -fsS --max-time 2 http://127.0.0.1:15173/
+start_dashboard
 export OIDC_TEST_ISSUER_HOST="$issuer_host"
-node "$root/scripts/oidc/verify-dashboard.cjs"
+node "$root/scripts/oidc/verify-dashboard.cjs" record "$run_dir/receipt.json"
 
 # Inspect the access log without printing any authorization callback query strings.
 access_log=$(docker logs "$dashboard" 2>&1)
@@ -115,3 +124,15 @@ if grep -qF 'GET /auth/callback?' <<< "$access_log"; then
   exit 1
 fi
 echo 'Packaged dashboard logs the callback path without its query string.'
+
+# Restore only to a fresh database on the disposable service. Keep the original database intact.
+docker exec "$postgres" pg_dump -Fc -U parking_oidc -d parking_oidc > "$run_dir/rehearsal.dump"
+docker exec "$postgres" createdb -U parking_oidc -T template0 parking_oidc_restored
+docker exec -i "$postgres" pg_restore -U parking_oidc -d parking_oidc_restored \
+  --single-transaction --no-owner --no-acl < "$run_dir/rehearsal.dump"
+
+docker stop "$dashboard" "$backend"
+docker rm "$dashboard" "$backend"
+start_backend parking_oidc_restored
+start_dashboard
+node "$root/scripts/oidc/verify-dashboard.cjs" compare "$run_dir/receipt.json"
