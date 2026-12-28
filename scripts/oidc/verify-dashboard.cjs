@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
 const { chromium } = require('playwright')
 
 const origin = 'http://127.0.0.1:15173'
@@ -21,9 +22,9 @@ const south = {
 }
 
 const occupancy = (facility) => '/api/v1/facilities/' + facility + '/occupancy'
+const vehicle = 'DEMO 501'
 
 async function verifyParkingWorkflow(page) {
-  const vehicle = 'DEMO 501'
   const dateInput = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 16)
   await page.getByRole('link', { name: 'Reservations' }).click()
   await page.locator('#reservation-vehicle').fill(vehicle)
@@ -55,7 +56,26 @@ async function verifyParkingWorkflow(page) {
   console.log('Packaged dashboard: reservation, check-in, occupancy, checkout, and receipt passed')
 }
 
-async function verifyAccount(page, own, other) {
+async function readReceiptViaSessionSearch(page) {
+  await page.getByRole('link', { name: 'Session search' }).click()
+  await page.getByLabel('Vehicle identifier').fill(vehicle)
+  const history = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.origin === origin && url.pathname === '/api/v1/facilities/' + north.facility + '/parking-sessions'
+      && url.searchParams.get('vehicleIdentifier') === vehicle
+  })
+  await page.getByRole('button', { name: 'Search sessions' }).click()
+  const result = await history
+  assert.equal(result.status(), 200)
+  const completed = (await result.json()).filter((session) => session.status === 'COMPLETED')
+  assert.equal(completed.length, 1)
+  const [{ sessionId, space, receipt }] = completed
+  assert.ok(receipt?.receiptId)
+  await page.getByText(/^Receipt total .+ CAD$/).waitFor()
+  return { sessionId, space, receipt }
+}
+
+async function verifyAccount(page, own, other, phase, snapshotFile) {
   const document = await page.goto(origin)
   assert.equal(await document.headerValue('x-content-type-options'), 'nosniff')
   await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
@@ -105,7 +125,17 @@ async function verifyAccount(page, own, other) {
   assert.equal(otherResponse.status(), 403)
   assert.equal((await otherResponse.json()).code, 'ACCESS_DENIED')
 
-  if (own === north) await verifyParkingWorkflow(page)
+  if (own === north) {
+    if (phase === 'record') await verifyParkingWorkflow(page)
+    const snapshot = await readReceiptViaSessionSearch(page)
+    if (phase === 'record') {
+      await fs.writeFile(snapshotFile, JSON.stringify(snapshot), { flag: 'wx', mode: 0o600 })
+    } else {
+      const baseline = JSON.parse(await fs.readFile(snapshotFile, 'utf8'))
+      assert.deepEqual(snapshot, baseline, 'the restored session, space, and receipt must match the baseline')
+      console.log('Packaged dashboard: the restored database returned the same completed session and receipt')
+    }
+  }
 
   const logoutRequest = page.waitForRequest((request) =>
     new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout'))
@@ -120,6 +150,8 @@ async function verifyAccount(page, own, other) {
 }
 
 async function main() {
+  const [phase, snapshotFile] = process.argv.slice(2)
+  assert.ok(['record', 'compare'].includes(phase) && snapshotFile, 'expected phase and snapshot filename')
   assert.ok(north.password && south.password, 'run via verify-dashboard-oidc.sh')
   const issuerHost = process.env.OIDC_TEST_ISSUER_HOST
   assert.equal(issuerHost, 'oidc.parking.test')
@@ -127,9 +159,9 @@ async function main() {
   try {
     const page = await browser.newPage({ timezoneId: 'UTC' })
     page.setDefaultTimeout(20000)
-    await verifyAccount(page, north, south)
+    await verifyAccount(page, north, south, phase, snapshotFile)
     // Reuse the browser so South's credential prompt also checks that North's IdP session ended.
-    await verifyAccount(page, south, north)
+    await verifyAccount(page, south, north, phase, snapshotFile)
   } finally {
     await browser.close()
   }

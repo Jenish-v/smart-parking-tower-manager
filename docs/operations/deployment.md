@@ -128,7 +128,10 @@ The named sign-in job in Local Runtime CI builds the deployment Dockerfiles, rec
 image IDs, and starts those images by ID on a disposable Docker network. Only the dashboard and test issuer are
 published, on loopback. The Chromium flow checks both named accounts, facility isolation, audience rejection,
 reservation through receipt, and logout. It also checks that the Nginx access log omits OIDC callback query
-strings. The local image IDs identify the tested containers; they are not approved registry manifest digests.
+strings. The job restores a logical backup into a separate database, restarts both images by the same IDs,
+and compares the receipt through authenticated Session search while rechecking both accounts' access.
+The local image IDs identify the tested containers; they are not approved registry manifest digests.
+The restore is not an image rollback and does not exercise transfer or encryption on an operator device.
 The test uses a synthetic issuer and the staging profile, not a hosted or production-profile deployment.
 
 ### C$0 host preflight
