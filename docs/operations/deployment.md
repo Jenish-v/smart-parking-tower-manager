@@ -131,7 +131,11 @@ reservation through receipt, and logout. It also checks that the Nginx access lo
 strings. The job restores a logical backup into a separate database, restarts both images by the same IDs,
 and compares the receipt through authenticated Session search while rechecking both accounts' access.
 The local image IDs identify the tested containers; they are not approved registry manifest digests.
-The restore is not an image rollback and does not exercise transfer or encryption on an operator device.
+After restore, CI switches both app containers to IDs built from the pinned, previously verified
+revision `ab95f7b`, keeping the restored database and issuer running. It rechecks the receipt, access controls,
+and unchanged Flyway history. The pinned revision and the initial candidate for this check share application
+source and migrations, so this demonstrates the container switch, not compatibility across schema changes.
+It does not exercise transfer or encryption on an operator device.
 The test uses a synthetic issuer and the staging profile, not a hosted or production-profile deployment.
 
 ### C$0 host preflight
