@@ -20,6 +20,8 @@ issuer_origin="http://$issuer_host:18081"
 issuer="$issuer_origin/realms/parking-browser-test"
 north=d936bb7d-3027-47aa-a47b-d04a37e07310
 south=ea7a411a-e748-49e6-92de-e86b050da367
+rollback_revision=ab95f7bf30c05b4c7eb6b6b99db55e35b509aee5
+rollback_source="$run_dir/rollback-source"
 
 cleanup() {
   local result=$?
@@ -33,6 +35,10 @@ cleanup() {
   done
   docker network rm "$name" >/dev/null 2>&1 || true
   docker image rm "$backend" "$dashboard" >/dev/null 2>&1 || true
+  docker image rm "$backend-rollback" "$dashboard-rollback" >/dev/null 2>&1 || true
+  if [[ -d $rollback_source ]]; then
+    git worktree remove "$rollback_source" || true
+  fi
   rm -f "$run_dir/realm.json" "$run_dir/rehearsal.dump" "$run_dir/receipt.json"
   rmdir "$run_dir"
 }
@@ -82,6 +88,20 @@ backend_image=$(docker image inspect --format '{{.Id}}' "$backend")
 dashboard_image=$(docker image inspect --format '{{.Id}}' "$dashboard")
 printf 'revision %s\nbackend image ID %s\ndashboard image ID %s\n' "$revision" "$backend_image" "$dashboard_image"
 
+# This pinned revision already passed the packaged sign-in rehearsal using the same test issuer.
+git worktree add --detach "$rollback_source" "$rollback_revision"
+docker build --label "org.opencontainers.image.revision=$rollback_revision" -t "$backend-rollback" \
+  "$rollback_source/backend"
+docker build --label "org.opencontainers.image.revision=$rollback_revision" -t "$dashboard-rollback" \
+  --build-arg "VITE_OIDC_AUTHORITY=$issuer" --build-arg VITE_OIDC_CLIENT_ID=parking-browser \
+  "$rollback_source/frontend"
+rollback_backend_image=$(docker image inspect --format '{{.Id}}' "$backend-rollback")
+rollback_dashboard_image=$(docker image inspect --format '{{.Id}}' "$dashboard-rollback")
+test "$backend_image" != "$rollback_backend_image"
+test "$dashboard_image" != "$rollback_dashboard_image"
+printf 'rollback revision %s\nrollback backend image ID %s\nrollback dashboard image ID %s\n' \
+  "$rollback_revision" "$rollback_backend_image" "$rollback_dashboard_image"
+
 docker network create "$name"
 docker run -d --name "$postgres" --network "$name" --network-alias postgres \
   -e POSTGRES_DB=parking_oidc -e POSTGRES_USER=parking_oidc -e POSTGRES_PASSWORD="$db_password" postgres:17-alpine
@@ -93,26 +113,29 @@ wait_ready "$issuer_container" curl -fsS --max-time 2 --noproxy '*' \
   --resolve "$issuer_host:18081:127.0.0.1" "$issuer/.well-known/openid-configuration"
 wait_ready "$postgres" docker exec "$postgres" pg_isready -h 127.0.0.1 -U parking_oidc -d parking_oidc
 start_backend() {
-  local database=$1
+  local database=$1 image=$2
   docker run -d --name "$backend" --network "$name" --network-alias backend \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     -e SPRING_PROFILES_ACTIVE=staging -e SECURITY_ENABLED=true \
     -e OIDC_ISSUER_URI="$issuer" -e OIDC_API_AUDIENCE=parking-browser-test-api \
     -e DB_URL="jdbc:postgresql://postgres:5432/$database" -e DB_USERNAME=parking_oidc -e DB_PASSWORD="$db_password" \
-    -e SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/devdata "$backend_image"
+    -e SPRING_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/devdata "$image"
+  test "$(docker inspect --format '{{.Image}}' "$backend")" = "$image"
   wait_ready "$backend" docker exec "$backend" curl -fsS --max-time 2 http://127.0.0.1:8080/actuator/health/readiness
 }
 
 start_dashboard() {
+  local image=$1
   docker run -d --name "$dashboard" --network "$name" -p 127.0.0.1:15173:8080 \
-    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$dashboard_image"
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "$image"
+  test "$(docker inspect --format '{{.Image}}' "$dashboard")" = "$image"
   wait_ready "$dashboard" curl -fsS --max-time 2 http://127.0.0.1:15173/
 }
 
-start_backend parking_oidc
+start_backend parking_oidc "$backend_image"
 docker exec -i "$postgres" psql -X -v ON_ERROR_STOP=1 -U parking_oidc -d parking_oidc < scripts/oidc/second-facility.sql
 
-start_dashboard
+start_dashboard "$dashboard_image"
 export OIDC_TEST_ISSUER_HOST="$issuer_host"
 node "$root/scripts/oidc/verify-dashboard.cjs" record "$run_dir/receipt.json"
 
@@ -131,8 +154,26 @@ docker exec "$postgres" createdb -U parking_oidc -T template0 parking_oidc_resto
 docker exec -i "$postgres" pg_restore -U parking_oidc -d parking_oidc_restored \
   --single-transaction --no-owner --no-acl < "$run_dir/rehearsal.dump"
 
-docker stop "$dashboard" "$backend"
-docker rm "$dashboard" "$backend"
-start_backend parking_oidc_restored
-start_dashboard
+stop_app() {
+  docker stop "$dashboard" "$backend"
+  docker rm "$dashboard" "$backend"
+}
+
+stop_app
+start_backend parking_oidc_restored "$backend_image"
+start_dashboard "$dashboard_image"
 node "$root/scripts/oidc/verify-dashboard.cjs" compare "$run_dir/receipt.json"
+
+# Roll back only the application images. The restored database and identity provider are kept running.
+migration_history() {
+  docker exec "$postgres" psql -XAt -v ON_ERROR_STOP=1 -U parking_oidc -d parking_oidc_restored \
+    -c 'SELECT installed_rank, version, checksum, success FROM flyway_schema_history ORDER BY installed_rank'
+}
+before_rollback=$(migration_history)
+test -n "$before_rollback"
+stop_app
+start_backend parking_oidc_restored "$rollback_backend_image"
+start_dashboard "$rollback_dashboard_image"
+node "$root/scripts/oidc/verify-dashboard.cjs" compare "$run_dir/receipt.json"
+test "$(migration_history)" = "$before_rollback"
+echo 'App image rollback preserved Flyway history and the authenticated receipt.'
