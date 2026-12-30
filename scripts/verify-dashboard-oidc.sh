@@ -61,20 +61,26 @@ wait_ready() {
 
 OIDC_TEST_NORTH_PASSWORD=$(openssl rand -hex 18)
 OIDC_TEST_SOUTH_PASSWORD=$(openssl rand -hex 18)
-export OIDC_TEST_NORTH_PASSWORD OIDC_TEST_SOUTH_PASSWORD
+OIDC_TEST_OPERATOR_PASSWORD=$(openssl rand -hex 18)
+OIDC_TEST_UNASSIGNED_PASSWORD=$(openssl rand -hex 18)
+export OIDC_TEST_NORTH_PASSWORD OIDC_TEST_SOUTH_PASSWORD OIDC_TEST_OPERATOR_PASSWORD OIDC_TEST_UNASSIGNED_PASSWORD
 db_password=$(openssl rand -hex 18)
 
 jq --arg north "$north" --arg south "$south" '
-  def admin($label; $first; $facility; $password):
+  def account($username; $first; $last; $password; $attributes):
     {
-      username: ($label + "-admin"), enabled: true, firstName: $first,
-      lastName: "Admin", email: ($label + "@example.invalid"), emailVerified: true,
+      username: $username, enabled: true, firstName: $first,
+      lastName: $last, email: ($username + "@example.invalid"), emailVerified: true,
       credentials: [{type: "password", value: $password, temporary: false}],
-      attributes: {parkingRoles: ["ADMIN"], parkingFacilities: [({($facility): ["ADMIN"]} | tojson)]}
+      attributes: $attributes
     };
+  def assignment($facility; $role):
+    {parkingRoles: [$role], parkingFacilities: [({($facility): [$role]} | tojson)]};
   .users = [
-    admin("north"; "North"; $north; env.OIDC_TEST_NORTH_PASSWORD),
-    admin("south"; "South"; $south; env.OIDC_TEST_SOUTH_PASSWORD)
+    account("north-admin"; "North"; "Admin"; env.OIDC_TEST_NORTH_PASSWORD; assignment($north; "ADMIN")),
+    account("south-admin"; "South"; "Admin"; env.OIDC_TEST_SOUTH_PASSWORD; assignment($south; "ADMIN")),
+    account("north-operator"; "North"; "Operator"; env.OIDC_TEST_OPERATOR_PASSWORD; assignment($north; "OPERATOR")),
+    account("unassigned"; "Unassigned"; "User"; env.OIDC_TEST_UNASSIGNED_PASSWORD; {})
   ]
 ' scripts/oidc/browser-realm.json > "$run_dir/realm.json"
 # Keycloak runs non-root; the random fixture file is reachable only through this explicit mount.
