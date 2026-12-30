@@ -126,10 +126,12 @@ for rollback. Packaging success does not establish login, role, capacity, restor
 
 The named sign-in job in Local Runtime CI builds the deployment Dockerfiles, records the revision and both local
 image IDs, and starts those images by ID on a disposable Docker network. Only the dashboard and test issuer are
-published, on loopback. The Chromium flow checks both named accounts, facility isolation, audience rejection,
-reservation through receipt, and logout. It also checks that the Nginx access log omits OIDC callback query
+published, on loopback. Chromium checks two garage admins, a named operator, and an unassigned account.
+The operator runs reservation through receipt but cannot read the garage's audit history; its admin can.
+The unassigned account signs in but receives no facilities and cannot read either garage's occupancy.
+The rehearsal also checks audience rejection, logout, and that the Nginx access log omits OIDC callback query
 strings. The job restores a logical backup into a separate database, restarts both images by the same IDs,
-and compares the receipt through authenticated Session search while rechecking both accounts' access.
+and compares the receipt through authenticated Session search while rechecking the role boundaries.
 The local image IDs identify the tested containers; they are not approved registry manifest digests.
 After restore, CI switches both app containers to IDs built from the pinned, previously verified
 revision `ab95f7b`, keeping the restored database and issuer running. It rechecks the receipt, access controls,

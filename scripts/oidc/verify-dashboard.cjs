@@ -20,8 +20,17 @@ const south = {
   facilityName: 'South browser rehearsal garage',
   capacity: '1',
 }
+const operator = {
+  ...north,
+  username: 'north-operator',
+  password: process.env.OIDC_TEST_OPERATOR_PASSWORD,
+  displayName: 'North Operator',
+}
+const unassigned = { username: 'unassigned', password: process.env.OIDC_TEST_UNASSIGNED_PASSWORD }
+const accounts = [north, south, operator, unassigned]
 
 const occupancy = (facility) => '/api/v1/facilities/' + facility + '/occupancy'
+const audit = (facility) => '/api/v1/facilities/' + facility + '/audit-events'
 const vehicle = 'DEMO 501'
 
 async function verifyParkingWorkflow(page) {
@@ -75,7 +84,7 @@ async function readReceiptViaSessionSearch(page) {
   return { sessionId, space, receipt }
 }
 
-async function verifyAccount(page, own, other, phase, snapshotFile) {
+async function signIn(page, own) {
   const document = await page.goto(origin)
   assert.equal(await document.headerValue('x-content-type-options'), 'nosniff')
   await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
@@ -89,13 +98,31 @@ async function verifyAccount(page, own, other, phase, snapshotFile) {
 
   await page.locator('#username').fill(own.username)
   await page.locator('#password').fill(own.password)
-  const directoryResponse = page.waitForResponse((response) => response.url() === directory)
-  const dashboardResponse = page.waitForResponse((response) =>
-    response.url() === origin + occupancy(own.facility))
   const tokenResponse = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') &&
     response.request().method() === 'POST')
   await page.locator('#kc-login').click()
+  const response = await tokenResponse
+  assert.equal(response.status(), 200)
+  return response.json()
+}
+
+async function signOut(page) {
+  const logoutRequest = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout'))
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await logoutRequest
+  await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
+  await page.reload()
+  await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
+  assert.equal((await page.request.get(directory)).status(), 401)
+}
+
+async function verifyAccount(page, own, other, phase, snapshotFile) {
+  const directoryResponse = page.waitForResponse((response) => response.url() === directory)
+  const dashboardResponse = page.waitForResponse((response) =>
+    response.url() === origin + occupancy(own.facility))
+  const tokens = await signIn(page, own)
   const assigned = await directoryResponse
   assert.equal(assigned.status(), 200)
   assert.deepEqual(await assigned.json(), [{ id: own.facility, name: own.facilityName }])
@@ -113,7 +140,6 @@ async function verifyAccount(page, own, other, phase, snapshotFile) {
 
   const authorization = await response.request().headerValue('authorization')
   assert.ok(authorization?.startsWith('Bearer '), 'occupancy request must carry a bearer token')
-  const tokens = await (await tokenResponse).json()
   assert.ok(typeof tokens.id_token === 'string', 'issuer must return an ID token for the browser client')
   const wrongAudience = await page.request.get(origin + occupancy(own.facility), {
     headers: { authorization: 'Bearer ' + tokens.id_token },
@@ -125,7 +151,10 @@ async function verifyAccount(page, own, other, phase, snapshotFile) {
   assert.equal(otherResponse.status(), 403)
   assert.equal((await otherResponse.json()).code, 'ACCESS_DENIED')
 
-  if (own === north) {
+  const auditResponse = await page.request.get(origin + audit(own.facility), { headers: { authorization } })
+  assert.equal(auditResponse.status(), own === operator ? 403 : 200)
+  if (own === operator) {
+    assert.equal((await auditResponse.json()).code, 'ACCESS_DENIED')
     if (phase === 'record') await verifyParkingWorkflow(page)
     const snapshot = await readReceiptViaSessionSearch(page)
     if (phase === 'record') {
@@ -137,22 +166,32 @@ async function verifyAccount(page, own, other, phase, snapshotFile) {
     }
   }
 
-  const logoutRequest = page.waitForRequest((request) =>
-    new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout'))
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await logoutRequest
-  await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
-  await page.reload()
-  await page.getByRole('heading', { name: 'Operator sign-in' }).waitFor()
-  assert.equal((await page.request.get(directory)).status(), 401)
+  await signOut(page)
   assert.equal((await page.request.get(origin + occupancy(own.facility))).status(), 401)
-  console.log(own.displayName + ': PKCE sign-in, own occupancy, audience rejection, facility denial, and sign-out passed')
+  console.log(own.displayName + ': sign-in, occupancy, audience, facility and audit authorization, and sign-out passed')
+}
+
+async function verifyUnassigned(page) {
+  const directoryResponse = page.waitForResponse((response) => response.url() === directory)
+  const tokens = await signIn(page, unassigned)
+  const assigned = await directoryResponse
+  assert.equal(assigned.status(), 200)
+  assert.deepEqual(await assigned.json(), [])
+  await page.getByText('No parking facilities are assigned to this account. Contact your administrator.').waitFor()
+  const headers = { authorization: 'Bearer ' + tokens.access_token }
+  for (const facility of [north.facility, south.facility]) {
+    const response = await page.request.get(origin + occupancy(facility), { headers })
+    assert.equal(response.status(), 403)
+    assert.equal((await response.json()).code, 'ACCESS_DENIED')
+  }
+  await signOut(page)
+  console.log('Unassigned account: sign-in without facility access and sign-out passed')
 }
 
 async function main() {
   const [phase, snapshotFile] = process.argv.slice(2)
   assert.ok(['record', 'compare'].includes(phase) && snapshotFile, 'expected phase and snapshot filename')
-  assert.ok(north.password && south.password, 'run via verify-dashboard-oidc.sh')
+  assert.ok(accounts.every((account) => account.password), 'run via verify-dashboard-oidc.sh')
   const issuerHost = process.env.OIDC_TEST_ISSUER_HOST
   assert.equal(issuerHost, 'oidc.parking.test')
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP ' + issuerHost + ' 127.0.0.1'] })
@@ -162,6 +201,8 @@ async function main() {
     await verifyAccount(page, north, south, phase, snapshotFile)
     // Reuse the browser so South's credential prompt also checks that North's IdP session ended.
     await verifyAccount(page, south, north, phase, snapshotFile)
+    await verifyAccount(page, operator, south, phase, snapshotFile)
+    await verifyUnassigned(page)
   } finally {
     await browser.close()
   }
@@ -169,7 +210,7 @@ async function main() {
 
 main().catch((error) => {
   let message = error.message
-  for (const password of [north.password, south.password]) {
+  for (const { password } of accounts) {
     if (password) message = message.replaceAll(password, '[redacted]')
   }
   console.error(message)
