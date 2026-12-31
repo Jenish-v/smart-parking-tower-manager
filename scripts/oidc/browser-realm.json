@@ -52,6 +52,27 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "parking-audience-probe",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "Other API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "other-rehearsal-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ]
 }
