@@ -65,8 +65,9 @@ OIDC_TEST_OPERATOR_PASSWORD=$(openssl rand -hex 18)
 OIDC_TEST_UNASSIGNED_PASSWORD=$(openssl rand -hex 18)
 export OIDC_TEST_NORTH_PASSWORD OIDC_TEST_SOUTH_PASSWORD OIDC_TEST_OPERATOR_PASSWORD OIDC_TEST_UNASSIGNED_PASSWORD
 db_password=$(openssl rand -hex 18)
-export OIDC_TEST_PROBE_SECRET
-OIDC_TEST_PROBE_SECRET=$(openssl rand -hex 24)
+export OIDC_TEST_OTHER_SECRET OIDC_TEST_PARKING_SECRET
+OIDC_TEST_OTHER_SECRET=$(openssl rand -hex 24)
+OIDC_TEST_PARKING_SECRET=$(openssl rand -hex 24)
 
 jq --arg north "$north" --arg south "$south" '
   def account($username; $first; $last; $password; $attributes):
@@ -84,11 +85,14 @@ jq --arg north "$north" --arg south "$south" '
     account("north-operator"; "North"; "Operator"; env.OIDC_TEST_OPERATOR_PASSWORD; assignment($north; "OPERATOR")),
     account("unassigned"; "Unassigned"; "User"; env.OIDC_TEST_UNASSIGNED_PASSWORD; {})
   ] |
-  (.clients[] | select(.clientId == "parking-audience-probe") | .secret) = env.OIDC_TEST_PROBE_SECRET
+  (.clients[] | select(.clientId == "parking-audience-probe") | .secret) = env.OIDC_TEST_OTHER_SECRET |
+  (.clients[] | select(.clientId == "parking-audience-probe")) as $probe |
+  .clients += [$probe | .clientId = "parking-api-probe" | .secret = env.OIDC_TEST_PARKING_SECRET |
+    .protocolMappers[0].config["included.custom.audience"] = "parking-browser-test-api"]
 ' scripts/oidc/browser-realm.json > "$run_dir/realm.json"
 # Keycloak runs non-root; the random fixture file is reachable only through this explicit mount.
 chmod 644 "$run_dir/realm.json"
-export -n OIDC_TEST_PROBE_SECRET
+export -n OIDC_TEST_OTHER_SECRET OIDC_TEST_PARKING_SECRET
 
 revision=$(git rev-parse HEAD)
 docker build --label "org.opencontainers.image.revision=$revision" -t "$backend" backend
@@ -123,8 +127,7 @@ wait_ready "$issuer_container" curl -fsS --max-time 2 --noproxy '*' \
   --resolve "$issuer_host:18081:127.0.0.1" "$issuer/.well-known/openid-configuration"
 issue_probe_token() {
   curl -fsS --max-time 10 --noproxy '*' --resolve "$issuer_host:18081:127.0.0.1" \
-    --user "parking-audience-probe:$OIDC_TEST_PROBE_SECRET" \
-    --data 'grant_type=client_credentials' --data-urlencode "scope=$1" \
+    --user "$1:$2" --data 'grant_type=client_credentials' \
     "$issuer/protocol/openid-connect/token" | jq -er '.access_token | strings | select(length > 0)'
 }
 
@@ -151,15 +154,15 @@ start_dashboard() {
 
 verify_access_token_audience() {
   local status wrong_token right_token path=http://127.0.0.1:15173/api/v1/facilities
-  wrong_token=$(issue_probe_token openid)
-  right_token=$(issue_probe_token 'openid parking-api-probe')
+  wrong_token=$(issue_probe_token parking-audience-probe "$OIDC_TEST_OTHER_SECRET")
+  right_token=$(issue_probe_token parking-api-probe "$OIDC_TEST_PARKING_SECRET")
   # Check what the issuer minted without printing tokens or substituting for the API's signature validation.
   printf '%s\n' "$wrong_token" "$right_token" | node -e '
     const { readFileSync } = require("node:fs");
     const assert = require("node:assert/strict");
     const [wrong, right] = readFileSync(0, "utf8").trim().split("\n").map(
       (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")));
-    assert.ok(wrong.sub && wrong.sub === right.sub && wrong.iss === right.iss, "expected matching issuer and subject");
+    assert.ok(wrong.iss && wrong.iss === right.iss, "expected matching issuers");
     assert.ok([wrong.aud].flat().includes("other-rehearsal-api"), "wrong token must name the other API");
     assert.ok(![wrong.aud].flat().includes("parking-browser-test-api"), "wrong token must not name Parking");
     assert.ok([right.aud].flat().includes("parking-browser-test-api"), "scoped token must name Parking");
