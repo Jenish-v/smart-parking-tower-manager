@@ -5,6 +5,23 @@
   "registrationAllowed": false,
   "clientScopes": [
     {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "Browser account username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "name": "parking-api-probe",
       "protocol": "openid-connect",
       "protocolMappers": [
@@ -28,6 +45,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
+      "optionalClientScopes": ["profile"],
       "redirectUris": ["http://127.0.0.1:15173/auth/callback"],
       "webOrigins": ["http://127.0.0.1:15173"],
       "attributes": {
