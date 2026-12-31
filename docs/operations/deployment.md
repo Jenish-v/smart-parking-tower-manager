@@ -129,7 +129,9 @@ image IDs, and starts those images by ID on a disposable Docker network. Only th
 published, on loopback. Chromium checks two garage admins, a named operator, and an unassigned account.
 The operator runs reservation through receipt but cannot read the garage's audit history; its admin can.
 The unassigned account signs in but receives no facilities and cannot read either garage's occupancy.
-The rehearsal also checks audience rejection, logout, and that the Nginx access log omits OIDC callback query
+The rehearsal compares two access tokens for the same synthetic service account and issuer: one for another
+API is rejected, and one for Parking is accepted without granting any facility membership. It repeats the
+comparison after image rollback. The browser also checks ID-token rejection, logout, and omission of OIDC callback query
 strings. The job restores a logical backup into a separate database, restarts both images by the same IDs,
 and compares the receipt through authenticated Session search while rechecking the role boundaries.
 The local image IDs identify the tested containers; they are not approved registry manifest digests.

@@ -65,6 +65,8 @@ OIDC_TEST_OPERATOR_PASSWORD=$(openssl rand -hex 18)
 OIDC_TEST_UNASSIGNED_PASSWORD=$(openssl rand -hex 18)
 export OIDC_TEST_NORTH_PASSWORD OIDC_TEST_SOUTH_PASSWORD OIDC_TEST_OPERATOR_PASSWORD OIDC_TEST_UNASSIGNED_PASSWORD
 db_password=$(openssl rand -hex 18)
+export OIDC_TEST_PROBE_SECRET
+OIDC_TEST_PROBE_SECRET=$(openssl rand -hex 24)
 
 jq --arg north "$north" --arg south "$south" '
   def account($username; $first; $last; $password; $attributes):
@@ -81,10 +83,12 @@ jq --arg north "$north" --arg south "$south" '
     account("south-admin"; "South"; "Admin"; env.OIDC_TEST_SOUTH_PASSWORD; assignment($south; "ADMIN")),
     account("north-operator"; "North"; "Operator"; env.OIDC_TEST_OPERATOR_PASSWORD; assignment($north; "OPERATOR")),
     account("unassigned"; "Unassigned"; "User"; env.OIDC_TEST_UNASSIGNED_PASSWORD; {})
-  ]
+  ] |
+  (.clients[] | select(.clientId == "parking-audience-probe") | .secret) = env.OIDC_TEST_PROBE_SECRET
 ' scripts/oidc/browser-realm.json > "$run_dir/realm.json"
 # Keycloak runs non-root; the random fixture file is reachable only through this explicit mount.
 chmod 644 "$run_dir/realm.json"
+export -n OIDC_TEST_PROBE_SECRET
 
 revision=$(git rev-parse HEAD)
 docker build --label "org.opencontainers.image.revision=$revision" -t "$backend" backend
@@ -117,6 +121,13 @@ docker run -d --name "$issuer_container" --network "$name" --network-alias "$iss
   quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm --http-host=0.0.0.0 --http-port=18081
 wait_ready "$issuer_container" curl -fsS --max-time 2 --noproxy '*' \
   --resolve "$issuer_host:18081:127.0.0.1" "$issuer/.well-known/openid-configuration"
+issue_probe_token() {
+  curl -fsS --max-time 10 --noproxy '*' --resolve "$issuer_host:18081:127.0.0.1" \
+    --user "parking-audience-probe:$OIDC_TEST_PROBE_SECRET" \
+    --data 'grant_type=client_credentials' --data-urlencode "scope=$1" \
+    "$issuer/protocol/openid-connect/token" | jq -er '.access_token | strings | select(length > 0)'
+}
+
 wait_ready "$postgres" docker exec "$postgres" pg_isready -h 127.0.0.1 -U parking_oidc -d parking_oidc
 start_backend() {
   local database=$1 image=$2
@@ -138,10 +149,34 @@ start_dashboard() {
   wait_ready "$dashboard" curl -fsS --max-time 2 http://127.0.0.1:15173/
 }
 
+verify_access_token_audience() {
+  local status wrong_token right_token path=http://127.0.0.1:15173/api/v1/facilities
+  wrong_token=$(issue_probe_token openid)
+  right_token=$(issue_probe_token 'openid parking-api-probe')
+  # Check what the issuer minted without printing tokens or substituting for the API's signature validation.
+  printf '%s\n' "$wrong_token" "$right_token" | node -e '
+    const { readFileSync } = require("node:fs");
+    const assert = require("node:assert/strict");
+    const [wrong, right] = readFileSync(0, "utf8").trim().split("\n").map(
+      (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")));
+    assert.ok(wrong.sub && wrong.sub === right.sub && wrong.iss === right.iss, "expected matching issuer and subject");
+    assert.ok([wrong.aud].flat().includes("other-rehearsal-api"), "wrong token must name the other API");
+    assert.ok(![wrong.aud].flat().includes("parking-browser-test-api"), "wrong token must not name Parking");
+    assert.ok([right.aud].flat().includes("parking-browser-test-api"), "scoped token must name Parking");
+  '
+  status=$(curl -sS --noproxy '*' --max-time 10 --output /dev/null --write-out '%{http_code}' \
+    --header "Authorization: Bearer $wrong_token" "$path")
+  [[ $status == 401 ]] || { echo "Wrong-audience access token: expected 401, got $status" >&2; return 1; }
+  curl -fsS --noproxy '*' --max-time 10 --header "Authorization: Bearer $right_token" "$path" |
+    jq -e '. == []' >/dev/null
+  echo 'Same-issuer access-token probe: wrong audience rejected; Parking audience accepted without facility grants.'
+}
+
 start_backend parking_oidc "$backend_image"
 docker exec -i "$postgres" psql -X -v ON_ERROR_STOP=1 -U parking_oidc -d parking_oidc < scripts/oidc/second-facility.sql
 
 start_dashboard "$dashboard_image"
+verify_access_token_audience
 export OIDC_TEST_ISSUER_HOST="$issuer_host"
 node "$root/scripts/oidc/verify-dashboard.cjs" record "$run_dir/receipt.json"
 
@@ -180,6 +215,7 @@ test -n "$before_rollback"
 stop_app
 start_backend parking_oidc_restored "$rollback_backend_image"
 start_dashboard "$rollback_dashboard_image"
+verify_access_token_audience
 node "$root/scripts/oidc/verify-dashboard.cjs" compare "$run_dir/receipt.json"
 test "$(migration_history)" = "$before_rollback"
 echo 'App image rollback preserved Flyway history and the authenticated receipt.'

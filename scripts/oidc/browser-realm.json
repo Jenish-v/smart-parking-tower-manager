@@ -3,6 +3,23 @@
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": false,
+  "clientScopes": [
+    {
+      "name": "parking-api-probe",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "Parking API probe audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "parking-browser-test-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "parking-browser",
@@ -48,6 +65,28 @@
             "user.attribute": "parkingFacilities",
             "claim.name": "facility_roles",
             "jsonType.label": "JSON",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "parking-audience-probe",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "optionalClientScopes": ["parking-api-probe"],
+      "protocolMappers": [
+        {
+          "name": "Other API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "other-rehearsal-api",
             "access.token.claim": "true"
           }
         }
