@@ -113,9 +113,10 @@ Use a native Linux Arm64 runner with Docker Buildx (the `docker-container` drive
 From a clean checkout of the reviewed revision, set `STAGING_OIDC_ISSUER`, `STAGING_OIDC_CLIENT_ID`,
 `PRODUCTION_OIDC_ISSUER`, and `PRODUCTION_OIDC_CLIENT_ID` to the approved public client metadata.
 Never provide client secrets. Run `bash scripts/build-v1-images.sh <new-output-directory>`.
-The script exports OCI archives, verifies their manifest and configuration digests, records the source
-revision and image manifests, and checks archive SHA-256 sums. The GitHub rehearsal uses reserved placeholder
-issuers; it does not publish or retain archives and its digests are not approved for release.
+The script exports OCI archives, verifies descriptor sizes and digests for each manifest, configuration and layer,
+records the source revision and image manifests, and checks archive SHA-256 sums. The GitHub rehearsal uses reserved placeholder
+issuers and checks that missing layers and an incorrect revision are rejected. It does not publish or retain archives,
+and its digests are not approved for release.
 
 For a release, verify the approved registry resolves the recorded platform manifest digests and
 run the hosted acceptance checks against those exact images, including the production dashboard with

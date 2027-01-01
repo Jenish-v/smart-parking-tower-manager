@@ -28,26 +28,14 @@ mkdir -- "$output_dir"
 revision=$(git rev-parse HEAD)
 
 build_archive() {
-  local name=$1 context=$2 archive index digest manifest config_digest config
+  local name=$1 context=$2 archive
   shift 2
   archive="$output_dir/$name.oci.tar"
   docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
     --label "org.opencontainers.image.revision=$revision" \
     --output "type=oci,dest=$archive" "$@" "$context" >&2
 
-  index=$(tar -xOf "$archive" index.json)
-  digest=$(jq -er '.manifests | if length == 1 then .[0].digest else error("expected one manifest") end |
-    select(test("^sha256:[0-9a-f]{64}$"))' <<< "$index")
-  manifest="blobs/sha256/${digest#sha256:}"
-  test "$(tar -xOf "$archive" "$manifest" | sha256sum | cut -d' ' -f1)" = "${digest#sha256:}"
-  config_digest=$(tar -xOf "$archive" "$manifest" |
-    jq -er '.config.digest | select(test("^sha256:[0-9a-f]{64}$"))')
-  config="blobs/sha256/${config_digest#sha256:}"
-  test "$(tar -xOf "$archive" "$config" | sha256sum | cut -d' ' -f1)" = "${config_digest#sha256:}"
-  tar -xOf "$archive" "$config" | jq -e --arg revision "$revision" \
-    '.os == "linux" and .architecture == "arm64" and
-     .config.Labels["org.opencontainers.image.revision"] == $revision' >&2
-  printf '%s\n' "$digest"
+  bash scripts/verify-v1-oci-archive.sh "$archive" "$revision"
 }
 
 backend=$(build_archive backend ./backend)

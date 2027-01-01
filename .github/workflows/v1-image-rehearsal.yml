@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "frontend/**"
       - "scripts/build-v1-images.sh"
+      - "scripts/verify-v1-oci-archive.sh"
       - ".github/workflows/v1-image-rehearsal.yml"
   workflow_dispatch:
 
@@ -39,3 +40,19 @@ jobs:
           PRODUCTION_OIDC_ISSUER: https://production-issuer.example.invalid
           PRODUCTION_OIDC_CLIENT_ID: production-rehearsal
         run: bash scripts/build-v1-images.sh "$RUNNER_TEMP/v1-rehearsal"
+      - name: Reject an incomplete archive and a mismatched revision
+        run: |
+          source="$RUNNER_TEMP/v1-rehearsal/dashboard-production.oci.tar"
+          digest=$(bash scripts/verify-v1-oci-archive.sh "$source" "$(git rev-parse HEAD)")
+          layer=$(tar -xOf "$source" "blobs/sha256/${digest#sha256:}" | jq -er '.layers[0].digest')
+          incomplete="$RUNNER_TEMP/dashboard-incomplete.oci.tar"
+          cp "$source" "$incomplete"
+          tar --delete --file="$incomplete" "blobs/sha256/${layer#sha256:}"
+          if bash scripts/verify-v1-oci-archive.sh "$incomplete" "$(git rev-parse HEAD)"; then
+            echo "Accepted an archive with a missing layer" >&2
+            exit 1
+          fi
+          if bash scripts/verify-v1-oci-archive.sh "$source" invalid-revision; then
+            echo "Accepted an archive from a different source revision" >&2
+            exit 1
+          fi
