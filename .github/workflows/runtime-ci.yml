@@ -42,13 +42,14 @@ jobs:
 
       - name: Verify private staging configuration
         env:
-          STAGING_POSTGRES_IMAGE: postgres:17-alpine
-          STAGING_BACKEND_IMAGE: validation/backend:ci
-          STAGING_FRONTEND_IMAGE: validation/frontend:ci
+          STAGING_POSTGRES_IMAGE: "docker.io/library/postgres@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          STAGING_BACKEND_IMAGE: "registry.example.invalid:5000/validation/backend@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+          STAGING_FRONTEND_IMAGE: "registry.example.invalid/validation/frontend@sha256:3333333333333333333333333333333333333333333333333333333333333333"
           STAGING_OIDC_ISSUER: https://issuer.example.invalid
           STAGING_OIDC_API_AUDIENCE: staging-api-validation
           STAGING_DB_PASSWORD: config-validation-only
         run: |
+          bash scripts/private-staging.sh check
           docker compose -f compose.staging.yaml config --format json |
             jq -e '
               .name == "smart-parking-staging" and
@@ -65,6 +66,20 @@ jobs:
             echo "Staging configuration accepted an empty issuer" >&2
             exit 1
           fi
+          for pair in \
+            STAGING_BACKEND_IMAGE=registry.example.invalid/validation/backend:latest \
+            STAGING_FRONTEND_IMAGE=registry.example.invalid/validation/frontend@sha256:123 \
+            "STAGING_POSTGRES_IMAGE=library/${STAGING_POSTGRES_IMAGE#docker.io/library/}" \
+            "STAGING_BACKEND_IMAGE=registry.example.invalid/validation/backend:ci@${STAGING_BACKEND_IMAGE#*@}"; do
+            if output=$(env "$pair" bash scripts/private-staging.sh check 2>&1); then
+              echo "Staging accepted an invalid image reference for ${pair%%=*}" >&2
+              exit 1
+            fi
+            case "$output" in
+              "Staging image requires registry/repository@sha256:"*) ;;
+              *) echo "Wrong failure for ${pair%%=*}" >&2; exit 1 ;;
+            esac
+          done
 
       - name: Build service images
         run: docker compose build
